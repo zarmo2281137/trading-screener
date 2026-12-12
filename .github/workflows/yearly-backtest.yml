@@ -31,6 +31,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Fetch Yahoo data
         run: |
+          mkdir -p python/yearly/1H python/yearly/15M
           npx tsx scripts/fetch-yahoo-csv.ts python/yearly/1H 1H | tee python/yearly/fetch-1H.log
           npx tsx scripts/fetch-yahoo-csv.ts python/yearly/15M 15M | tee python/yearly/fetch-15M.log
       - name: App engine reference trades
