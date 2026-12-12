@@ -1,0 +1,23 @@
+{
+  "mode": "dry_run",
+  "allow_live": false,
+  "terminal_path": null,
+  "login": null,
+  "password": null,
+  "server": null,
+  "magic": 2602250,
+  "symbols": { "XAUUSD": "XAUUSD" },
+  "risk_pct": 0.25,
+  "risk_base": "initial",
+  "initial_balance": 100000,
+  "daily_loss_stop_pct": 3.0,
+  "max_drawdown_stop_pct": 7.0,
+  "max_open_positions": 3,
+  "max_spread_points": { "XAUUSD": 40 },
+  "server_utc_offset_hours": "auto",
+  "news_file": "news.json",
+  "news_window_min": 30,
+  "friday_cutoff_ny": "14:45",
+  "state_file": "mt5_bot_state.json",
+  "log_file": "mt5_bot.log"
+}
