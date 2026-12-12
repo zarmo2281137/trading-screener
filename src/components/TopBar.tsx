@@ -83,6 +83,10 @@ export default function TopBar() {
           <Seg<StyleFilter> label="Стиль" value={st.styleFilter} onChange={st.setStyleFilter}
             options={[{ v: 'ALL', l: 'Усі' }, { v: 'Intraday', l: 'Intraday' }, { v: 'Swing', l: 'Swing' }]} />
         </div>
+        <div className="flex items-center gap-1.5">{L('Дані')}
+          <Seg<'synthetic' | 'real'> label="Джерело даних" value={isCsv ? ('synthetic' as const) : st.dataSource} onChange={(v) => { if (!isCsv) st.setDataSource(v); }}
+            options={[{ v: 'synthetic', l: 'Синтетичні' }, { v: 'real', l: 'Реальні' }]} />
+        </div>
         <div className="flex items-center gap-1.5">{L('Період бектесту')}
           <Seg<number | null> label="Період бектесту" value={st.settings.backtestMonths} onChange={(v) => st.setSettings({ backtestMonths: v })} options={BACKTEST_OPTIONS} />
         </div>

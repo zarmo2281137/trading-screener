@@ -152,7 +152,7 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
               <IconPlay className="shrink-0" />
               <span>{st.running ? 'Виконується…' : 'Запустити цикл Research → Пошук → Модуляція'}</span>
             </button>
-            <p className="mt-2 text-[9px] leading-snug text-mute/80">Дані синтетичні — це не реальний ринок. Результати бектесту не гарантують майбутніх. Не є фінансовою порадою.</p>
+            <p className="mt-2 text-[9px] leading-snug text-mute/80">{st.data?.source === 'real' ? 'Графік і бектест — реальні ціни (Yahoo Finance). Список цін зліва, кореляції та календар новин — синтетичні.' : st.data?.source === 'csv' ? 'Ціни — з вашого CSV, календар новин — синтетичний.' : 'Дані синтетичні — це не реальний ринок.'} Результати бектесту не гарантують майбутніх. Не є фінансовою порадою.</p>
           </>
         )}
       </div>
