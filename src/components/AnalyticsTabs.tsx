@@ -5,6 +5,7 @@ import RankingTab from './RankingTab';
 import TradeLogTab from './TradeLogTab';
 import CalendarTab from './CalendarTab';
 import RiskExportTab from './RiskExportTab';
+import ScanTab from './ScanTab';
 import { useStore } from './store';
 
 const TITLES: Record<string, string> = {
@@ -13,6 +14,7 @@ const TITLES: Record<string, string> = {
   trades: 'Попередні угоди',
   calendar: 'Економічний календар',
   risk: 'Ризик та експорт',
+  scan: 'Скан усіх інструментів за період',
 };
 
 /** Активний аналітичний розділ (усе, крім «Графік») */
@@ -30,6 +32,7 @@ export default function SectionPanel() {
         {section === 'trades' && <TradeLogTab />}
         {section === 'calendar' && <CalendarTab />}
         {section === 'risk' && <RiskExportTab />}
+        {section === 'scan' && <ScanTab />}
       </div>
     </div>
   );

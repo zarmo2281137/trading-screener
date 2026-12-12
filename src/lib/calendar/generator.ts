@@ -1,9 +1,10 @@
 import type { Impact, NewsEvent } from '../types';
+export { parseCalendarJson, eventsForInstrument, nextHighImpact } from './calendar';
 import { Rng } from '../rng';
 import { nyOffsetHours } from '../time';
 
 /**
- * Синтетичний економічний календар (детермінований).
+ * ТІЛЬКИ ДЛЯ ТЕСТІВ: синтетичний економічний календар (детермінований). У застосунку не використовується.
  * Час подій задається в NY-локальному часі й конвертується в UTC з урахуванням DST.
  * Для реальної роботи: замініть на імпорт JSON/CSV (див. parseCalendarJson).
  */
@@ -112,32 +113,3 @@ export function generateCalendar(from: number, to: number, now: number, seed = '
   return out;
 }
 
-/** Імпорт календаря з JSON (масив об'єктів NewsEvent-подібних) */
-export function parseCalendarJson(text: string): NewsEvent[] {
-  const raw = JSON.parse(text) as Partial<NewsEvent & { date: string }>[];
-  return raw
-    .map((e, i) => ({
-      id: e.id ?? `imp-${i}`,
-      time: typeof e.time === 'number' ? e.time : Date.parse(String(e.date ?? e.time)),
-      currency: String(e.currency ?? 'USD').toUpperCase(),
-      title: String(e.title ?? 'Event'),
-      impact: (e.impact ?? 'Low') as Impact,
-      actual: e.actual ?? null,
-      forecast: e.forecast ?? null,
-      previous: e.previous ?? null,
-      unit: e.unit ?? '',
-    }))
-    .filter((e) => Number.isFinite(e.time))
-    .sort((a, b) => a.time - b.time);
-}
-
-export function eventsForInstrument(events: NewsEvent[], currencies: string[]): NewsEvent[] {
-  return events.filter((e) => currencies.includes(e.currency));
-}
-
-export function nextHighImpact(events: NewsEvent[], now: number, currencies?: string[]): NewsEvent | null {
-  for (const e of events) {
-    if (e.time > now && e.impact === 'High' && (!currencies || currencies.includes(e.currency))) return e;
-  }
-  return null;
-}

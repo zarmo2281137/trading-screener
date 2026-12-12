@@ -15,7 +15,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'FX SMC Lab — SMC/ICT дослідження та бектест',
-  description: 'Лабораторія аналізу FX / металів / індексів за SMC/ICT на синтетичних даних',
+  description: 'Лабораторія аналізу FX / металів / індексів за SMC/ICT на реальних даних Yahoo Finance або вашому CSV',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

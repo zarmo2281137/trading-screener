@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { INSTRUMENTS, getInstrument } from '@/lib/instruments';
-import { getDataset } from '@/lib/data/dataset';
+import { fetchReal } from '@/lib/data/realData';
 import { effectiveStyles, Section, useProgress, useStore } from './store';
 import { IconCal, IconChart, IconChevron, IconFlask, IconList, IconPlay, IconRank, IconShield } from './Icons';
 import { fmtPct } from './ui';
@@ -13,6 +13,7 @@ const NAV: { id: Section; label: string; icon: React.ComponentType<{ className?:
   { id: 'trades', label: 'Попередні угоди', icon: IconList },
   { id: 'calendar', label: 'Економічний календар', icon: IconCal },
   { id: 'risk', label: 'Ризик та експорт', icon: IconShield },
+  { id: 'scan', label: 'Скан за період', icon: IconPlay },
 ];
 
 const STAGE_LABEL: Record<string, string> = {
@@ -22,7 +23,7 @@ const STAGE_LABEL: Record<string, string> = {
 type Quote = { price: number; chg: number; digits: number };
 let quoteCache: Record<string, Quote> | null = null;
 
-/** Остання ціна та зміна за останній 1D-бар для кожного інструмента (рахується у фоні по одному за тік). */
+/** Остання ціна та зміна за останній 1D-бар для кожного інструмента (реальні дані Yahoo, по одному запиту). */
 function useQuotes(): Record<string, Quote> {
   const [q, setQ] = useState<Record<string, Quote>>(quoteCache ?? {});
   useEffect(() => {
@@ -30,14 +31,16 @@ function useQuotes(): Record<string, Quote> {
     let alive = true;
     const acc: Record<string, Quote> = {};
     const syms = INSTRUMENTS.map((i) => i.symbol);
-    const step = (k: number) => {
+    const step = async (k: number) => {
       if (!alive) return;
       if (k >= syms.length) { quoteCache = acc; return; }
-      const bars = getDataset(syms[k], '1D').bars;
-      const a = bars[bars.length - 1], b = bars[bars.length - 2];
-      if (a && b) acc[syms[k]] = { price: a.close, chg: ((a.close / b.close) - 1) * 100, digits: getInstrument(syms[k]).digits };
-      setQ({ ...acc });
-      setTimeout(() => step(k + 1), 0);
+      try {
+        const { bars } = await fetchReal(syms[k], '1D');
+        const a = bars[bars.length - 1], b = bars[bars.length - 2];
+        if (a && b) acc[syms[k]] = { price: a.close, chg: ((a.close / b.close) - 1) * 100, digits: getInstrument(syms[k]).digits };
+        if (alive) setQ({ ...acc });
+      } catch { /* інструмент без котирування — рядок без ціни */ }
+      void step(k + 1);
     };
     const t = setTimeout(() => step(0), 50);
     return () => { alive = false; clearTimeout(t); };
@@ -152,7 +155,7 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
               <IconPlay className="shrink-0" />
               <span>{st.running ? 'Виконується…' : 'Запустити цикл Research → Пошук → Модуляція'}</span>
             </button>
-            <p className="mt-2 text-[9px] leading-snug text-mute/80">{st.data?.source === 'real' ? 'Графік і бектест — реальні ціни (Yahoo Finance). Список цін зліва, кореляції та календар новин — синтетичні.' : st.data?.source === 'csv' ? 'Ціни — з вашого CSV, календар новин — синтетичний.' : 'Дані синтетичні — це не реальний ринок.'} Результати бектесту не гарантують майбутніх. Не є фінансовою порадою.</p>
+            <p className="mt-2 text-[9px] leading-snug text-mute/80">{st.data?.source === 'csv' ? 'Ціни — з вашого CSV.' : 'Ціни — реальні (Yahoo Finance).'} Календар новин — лише імпортований вами. Результати бектесту не гарантують майбутніх. Не є фінансовою порадою.</p>
           </>
         )}
       </div>

@@ -7,8 +7,8 @@
 - `src/lib/types.ts` — усі доменні типи.
 - `src/lib/engine/` — ядро: `smcDetector` (потоковий, з confirmedAt), `htf` (HTF Bias), `backtest`, `metrics`,
   `research`, `discovery` (конвеєр + модуляція), `risk`, `export`.
-- `src/lib/data/` — генератор синтетичних даних, CSV-імпорт, ресемплінг, `getDataset`.
-- `src/lib/calendar/` — синтетичний економічний календар + імпорт JSON.
+- `src/lib/data/` — реальні дані (`yahoo.ts`, `realData.ts`, маршрут `src/app/api/market`), CSV-імпорт, ресемплінг. `generator.ts` і `dataset.ts` — синтетика ЛИШЕ для тестів.
+- `src/lib/calendar/` — `calendar.ts` (імпорт JSON, nextHighImpact); `generator.ts` — лише для тестів.
 - `src/workers/` — Web Worker і `PipelineClient`.
 - `src/app`, `src/components` — UI.
 - `tests/` — vitest: lookahead (префікс-інваріантність), метрики, конвеєр.

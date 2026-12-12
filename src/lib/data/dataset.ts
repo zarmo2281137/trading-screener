@@ -4,7 +4,8 @@ import { buildTimeline, generateBars } from './generator';
 import { generateCalendar } from '../calendar/generator';
 
 /**
- * Єдина точка отримання даних для UI і воркера.
+ * ТІЛЬКИ ДЛЯ ТЕСТІВ: детермінований набір синтетичних даних. Застосунок його не використовує (реальні дані — realData.ts).
+ * Єдина точка отримання тестових даних.
  * endTime фіксується до початку поточної години, щоб дані були стабільними протягом сесії.
  */
 export function defaultEndTime(now = Date.now()): number {

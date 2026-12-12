@@ -2,7 +2,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { Dir } from '@/lib/types';
 import { INSTRUMENTS } from '@/lib/instruments';
-import { getDataset } from '@/lib/data/dataset';
+import { fetchReal } from '@/lib/data/realData';
+import type { Bar } from '@/lib/types';
 import { barsToCsv } from '@/lib/data/csv';
 import {
   ExposureInput, checkRiskLimits, correlationClusters, correlationMatrix, portfolioRisk, strategiesExposure,
@@ -18,17 +19,15 @@ let corrPromise: Promise<Corr> | null = null;
 function loadCorrelation(): Promise<Corr> {
   if (corrCache) return Promise.resolve(corrCache);
   if (corrPromise) return corrPromise;
-  corrPromise = new Promise<Corr>((resolve) => {
-    const series: Record<string, ReturnType<typeof getDataset>['bars']> = {};
-    const syms = INSTRUMENTS.map((i) => i.symbol);
-    const step = (k: number) => {
-      if (k >= syms.length) { corrCache = correlationMatrix(series); resolve(corrCache); return; }
-      series[syms[k]] = getDataset(syms[k], '1D').bars;
-      setTimeout(() => step(k + 1), 0);
-    };
-    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
-    if (ric) ric(() => step(0)); else setTimeout(() => step(0), 0);
-  });
+  corrPromise = (async () => {
+    const series: Record<string, Bar[]> = {};
+    for (const i of INSTRUMENTS) {
+      try { series[i.symbol] = (await fetchReal(i.symbol, '1D')).bars; } catch { /* пропускаємо інструмент без даних */ }
+    }
+    if (Object.keys(series).length < 2) { corrPromise = null; return { symbols: [], matrix: [] }; }
+    corrCache = correlationMatrix(series);
+    return corrCache;
+  })();
   return corrPromise;
 }
 
@@ -87,8 +86,8 @@ export default function RiskExportTab() {
       </div>
 
       <div className="card p-2 lg:col-span-2">
-        <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-mute">Кореляції (лог-доходності 1D, синтетичні дані)</div>
-        {!corr ? <div className="p-4 text-mute">Обчислення кореляцій…</div> : (
+        <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-mute">Кореляції (лог-доходності 1D, реальні дані Yahoo)</div>
+        {!corr ? <div className="p-4 text-mute">Завантаження реальних 1D-даних і обчислення кореляцій…</div> : corr.symbols.length === 0 ? <div className="p-4 text-bear">Реальні дані недоступні — кореляції не обчислено.</div> : (
           <div className="flex flex-wrap gap-4">
             <table className="border-collapse text-[10px]">
               <thead><tr><th />{corr.symbols.map((s) => <th key={s} className="px-1 font-normal text-mute">{s}</th>)}</tr></thead>

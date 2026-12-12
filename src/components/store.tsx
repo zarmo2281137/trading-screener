@@ -5,9 +5,9 @@ import type {
   RankCriterion, StrategyResult, Timeframe, Trade, TradeStyle,
 } from '@/lib/types';
 import { BASE_SYMBOLS, INSTRUMENTS, STYLES_FOR_TF, TF_MS, calibrateProfile, getInstrument } from '@/lib/instruments';
-import { getCalendar, getDataset } from '@/lib/data/dataset';
+import { fetchReal } from '@/lib/data/realData';
+import { parseCalendarJson } from '@/lib/calendar/calendar';
 import { parseCsv } from '@/lib/data/csv';
-import { dropIncompleteLastBar } from '@/lib/data/yahoo';
 import { detectSMC } from '@/lib/engine/smcDetector';
 import { rankStrategies } from '@/lib/engine/metrics';
 import { PipelineClient } from '@/workers/protocol';
@@ -33,20 +33,19 @@ export function filterTrades(trades: Trade[], f: TradeFilter): Trade[] {
 
 export interface DataBundle {
   key: string; symbol: string; tf: Timeframe; bars: Bar[]; news: NewsEvent[]; profile: InstrumentProfile; imported: boolean;
-  /** Джерело цін: згенеровані / реальні (Yahoo Finance) / власний CSV */
-  source: 'synthetic' | 'real' | 'csv';
+  /** Джерело цін: реальні (Yahoo Finance) або власний CSV. Синтетичних даних у застосунку немає. */
+  source: 'real' | 'csv';
 }
-export type DataSource = 'synthetic' | 'real';
-interface ImportedSet { bars: Bar[]; tf: Timeframe; profile: InstrumentProfile; news: NewsEvent[] }
+interface ImportedSet { bars: Bar[]; tf: Timeframe; profile: InstrumentProfile }
 
 export interface Settings {
   isSplit: number; maxCandidates: number; swingN: number; riskPct: number; newsMode: NewsMode; newsWindowMin: number;
   /** Період бектесту, міс. (null — уся історія) */
   backtestMonths: number | null;
 }
-const DEFAULT_SETTINGS: Settings = { isSplit: 0.7, maxCandidates: 10, swingN: 2, riskPct: 1, newsMode: 'IGNORE', newsWindowMin: 30, backtestMonths: 6 };
+const DEFAULT_SETTINGS: Settings = { isSplit: 0.7, maxCandidates: 10, swingN: 2, riskPct: 0.3, newsMode: 'IGNORE', newsWindowMin: 30, backtestMonths: 12 };
 
-export type Section = 'chart' | 'research' | 'ranking' | 'trades' | 'calendar' | 'risk';
+export type Section = 'chart' | 'research' | 'ranking' | 'trades' | 'calendar' | 'risk' | 'scan';
 export const BACKTEST_OPTIONS: { v: number | null; l: string }[] = [
   { v: 3, l: '3 міс' }, { v: 6, l: '6 міс' }, { v: 12, l: '12 міс' }, { v: 24, l: '24 міс' }, { v: null, l: 'Уся історія' },
 ];
@@ -60,7 +59,9 @@ interface Store {
   tf: Timeframe; setTf: (t: Timeframe) => void;
   symbols: string[];
   importCsv: (name: string, text: string) => string[];
-  dataSource: DataSource; setDataSource: (d: DataSource) => void;
+  /** Економічний календар, імпортований користувачем (JSON). Порожній, доки не імпортовано. */
+  calendar: NewsEvent[]; importCalendar: (text: string) => string;
+  dataError: string | null;
   section: Section; setSection: (s: Section) => void;
   notice: string | null; setNotice: (s: string | null) => void;
   styleFilter: StyleFilter; setStyleFilter: (s: StyleFilter) => void;
@@ -94,9 +95,10 @@ export const useProgress = () => useContext(ProgressCtx);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [symbol, setSymbolRaw] = useState('EURUSD');
-  const [tf, setTfRaw] = useState<Timeframe>('15M');
+  const [tf, setTfRaw] = useState<Timeframe>('1H');
   const [imports, setImports] = useState<Record<string, ImportedSet>>({});
-  const [dataSource, setDataSource] = useState<DataSource>('synthetic');
+  const [calendar, setCalendar] = useState<NewsEvent[]>([]);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [section, setSection] = useState<Section>('chart');
   const [notice, setNotice] = useState<string | null>(null);
   const [styleFilter, setStyleFilter] = useState<StyleFilter>('ALL');
@@ -105,7 +107,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [tradeFilter, setTradeFilter] = useState<TradeFilter>({ kind: 'all', n: 20 });
   const [settings, setSettingsRaw] = useState<Settings>(DEFAULT_SETTINGS);
   const [criterion, setCriterion] = useState<RankCriterion>('composite');
-  const [data, setData] = useState<DataBundle | null>(null);
   const [loading, setLoading] = useState(true);
   const [runState, setRunState] = useState<{ key: string; result: PipelineResult } | null>(null);
   const [running, setRunning] = useState(false);
@@ -116,8 +117,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const clientRef = useRef<PipelineClient | null>(null);
   const runIdRef = useRef(0);
-  const latest = useRef({ data, settings, styleFilter });
-  latest.current = { data, settings, styleFilter };
 
   const setSymbol = useCallback((s: string) => {
     setSymbolRaw(s);
@@ -139,8 +138,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!res.detectedTf) warnings.push('ТФ не визначено, використано 1H');
     const ranges = res.bars.map((b) => b.high - b.low).sort((a, b) => a - b);
     const prof = calibrateProfile(sym, res.bars[res.bars.length - 1].close, ranges[Math.floor(ranges.length / 2)] || 1e-4);
-    const news = getCalendar(res.bars[0].time, res.bars[res.bars.length - 1].time + 21 * 86_400_000);
-    setImports((p) => ({ ...p, [sym]: { bars: res.bars, tf: tfd, profile: prof, news } }));
+    setImports((p) => ({ ...p, [sym]: { bars: res.bars, tf: tfd, profile: prof } }));
     setSymbolRaw(sym);
     setTfRaw(tfd);
     return warnings;
@@ -148,50 +146,49 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---- дані (лише клієнт, щоб SSR не залежав від Date.now) ----
   const dataReqRef = useRef(0);
+  const [rawData, setRawData] = useState<Omit<DataBundle, 'news'> | null>(null);
   useEffect(() => {
     setLoading(true);
     const reqId = ++dataReqRef.current;
     const stale = () => dataReqRef.current !== reqId;
-    const synthetic = () => {
-      const ds = getDataset(symbol, tf);
-      setData({ key: `${symbol}|${tf}`, symbol, tf, bars: ds.bars, news: ds.news, profile: getInstrument(symbol), imported: false, source: 'synthetic' });
-      setLoading(false);
-    };
     const imp = imports[symbol];
     if (imp) {
-      const h = setTimeout(() => {
-        setData({ key: `${symbol}|${imp.tf}|csv`, symbol, tf: imp.tf, bars: imp.bars, news: imp.news, profile: imp.profile, imported: true, source: 'csv' });
-        setLoading(false);
-      }, 10);
-      return () => clearTimeout(h);
-    }
-    if (dataSource === 'real') {
-      fetch(`/api/market?symbol=${encodeURIComponent(symbol)}&tf=${tf}`)
-        .then(async (res) => {
-          const body = await res.json();
-          if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
-          return body as { ticker: string; note: string; bars: number[][] };
-        })
-        .then((body) => {
-          if (stale()) return;
-          const bars = dropIncompleteLastBar(body.bars.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] })), tf);
-          const news = getCalendar(bars[0].time, bars[bars.length - 1].time + 21 * 86_400_000);
-          const days = Math.round((bars[bars.length - 1].time - bars[0].time) / 86_400_000);
-          setData({ key: `${symbol}|${tf}|real`, symbol, tf, bars, news, profile: getInstrument(symbol), imported: false, source: 'real' });
-          setNotice(`Реальні дані Yahoo Finance (${body.ticker}): ${bars.length} барів, ${days} днів. ${body.note} Календар новин лишається синтетичним (лише розклад).`.trim());
-          setLoading(false);
-        })
-        .catch((e: Error) => {
-          if (stale()) return;
-          setNotice(`Реальні дані недоступні: ${e.message}. Повернено синтетичні дані.`);
-          setDataSource('synthetic');
-          synthetic();
-        });
+      setDataError(null);
+      setRawData({ key: `${symbol}|${imp.tf}|csv`, symbol, tf: imp.tf, bars: imp.bars, profile: imp.profile, imported: true, source: 'csv' });
+      setLoading(false);
       return;
     }
-    const h = setTimeout(synthetic, 10);
-    return () => clearTimeout(h);
-  }, [symbol, tf, imports, dataSource]);
+    fetchReal(symbol, tf)
+      .then((r) => {
+        if (stale()) return;
+        setDataError(null);
+        const days = Math.round((r.bars[r.bars.length - 1].time - r.bars[0].time) / 86_400_000);
+        setRawData({ key: `${symbol}|${tf}|real`, symbol, tf, bars: r.bars, profile: getInstrument(symbol), imported: false, source: 'real' });
+        setNotice(`Реальні дані Yahoo Finance (${r.ticker}): ${r.bars.length} барів, ${days} днів. ${r.note}`.trim());
+        setLoading(false);
+      })
+      .catch((e: Error) => {
+        if (stale()) return;
+        setRawData(null);
+        setDataError(`Реальні дані недоступні: ${e.message}`);
+        setNotice(`Реальні дані недоступні (${symbol} ${tf}): ${e.message}. Спробуйте пізніше або імпортуйте CSV.`);
+        setLoading(false);
+      });
+  }, [symbol, tf, imports]);
+  const data = useMemo<DataBundle | null>(() => (rawData ? { ...rawData, news: calendar } : null), [rawData, calendar]);
+  const latest = useRef({ data, settings, styleFilter });
+  latest.current = { data, settings, styleFilter };
+
+  const importCalendar = useCallback((text: string): string => {
+    try {
+      const ev = parseCalendarJson(text);
+      if (!ev.length) return 'У файлі немає подій';
+      setCalendar(ev);
+      return `Імпортовано подій: ${ev.length}`;
+    } catch (e) {
+      return `Некоректний JSON: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }, []);
 
   const det = useMemo(() => (data ? detectSMC(data.bars, { swingN: settings.swingN }) : null), [data, settings.swingN]);
 
@@ -266,7 +263,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setSettings = useCallback((p: Partial<Settings>) => setSettingsRaw((s) => ({ ...s, ...p })), []);
 
   const value: Store = {
-    symbol, setSymbol, tf, setTf, symbols, importCsv, dataSource, setDataSource, section, setSection, notice, setNotice, styleFilter, setStyleFilter, layers, setLayers,
+    symbol, setSymbol, tf, setTf, symbols, importCsv, calendar, importCalendar, dataError, section, setSection, notice, setNotice, styleFilter, setStyleFilter, layers, setLayers,
     tradeMode, setTradeMode, tradeFilter, setTradeFilter, settings, setSettings, criterion, setCriterion,
     data, loading, det, result, running, ranked, selected, selectStrategy, selectedTradeId, selectTrade, focus, focusRange, run,
   };

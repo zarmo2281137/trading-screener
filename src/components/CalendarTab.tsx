@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Impact } from '@/lib/types';
 import { fmtDateTime } from '@/lib/time';
 import { useStore } from './store';
@@ -20,7 +20,10 @@ function fmtCountdown(ms: number): string {
 }
 
 export default function CalendarTab() {
-  const { data, settings, setSettings, focusRange } = useStore();
+  const { data, settings, setSettings, focusRange, calendar, importCalendar } = useStore();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const onFile = (f: File | undefined) => { if (f) f.text().then((t) => setMsg(importCalendar(t))); };
   const [curs, setCurs] = useState<string[]>(CURS);
   const [imps, setImps] = useState<Impact[]>(['High', 'Medium', 'Low']);
   const [period, setPeriod] = useState<Period>('week');
@@ -69,6 +72,11 @@ export default function CalendarTab() {
             {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
           </select>
         </label>
+        <div className="flex items-center gap-2">
+          <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+          <button className="rounded-sm border border-lime/70 px-2 py-0.5 text-[11px] hover:bg-lime/20" onClick={() => fileRef.current?.click()}>Імпорт календаря (JSON)</button>
+          {msg && <span className="text-[10px] text-mute">{msg}</span>}
+        </div>
         <div className="flex items-center gap-2 rounded-sm border border-line bg-panel2 px-2 py-0.5">
           <span className="text-[10px] uppercase text-mute">Новини у бектесті</span>
           <label className="flex items-center gap-1"><input type="radio" name="newsMode" checked={settings.newsMode === 'IGNORE'} onChange={() => setSettings({ newsMode: 'IGNORE' })} />Ігнорувати</label>
@@ -86,7 +94,14 @@ export default function CalendarTab() {
             <th className="th text-right">Actual</th><th className="th text-right">Forecast</th><th className="th text-right">Previous</th><th className="th text-right">До події</th>
           </tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="p-4 text-center text-mute">Немає подій за обраними фільтрами.</td></tr>}
+            {calendar.length === 0 && (
+              <tr><td colSpan={8} className="p-6 text-center text-mute">
+                Календар порожній: безкоштовного джерела історичного календаря тут немає, а вигаданих подій застосунок не показує.<br />
+                Імпортуйте власний JSON — масив об'єктів <code className="num">{'{ "time": "2026-12-05T13:30:00Z", "currency": "USD", "title": "Non-Farm Payrolls", "impact": "High", "actual": 227, "forecast": 200, "previous": 150, "unit": "K" }'}</code>.<br />
+                У бектесті використовуються лише час і важливість події.
+              </td></tr>
+            )}
+            {calendar.length > 0 && rows.length === 0 && <tr><td colSpan={8} className="p-4 text-center text-mute">Немає подій за обраними фільтрами.</td></tr>}
             {rows.map((e) => {
               const future = e.time > now;
               const cmp = e.actual !== null && e.forecast !== null ? Math.sign(e.actual - e.forecast) : 0;
