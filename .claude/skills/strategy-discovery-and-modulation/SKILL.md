@@ -1,0 +1,46 @@
+---
+name: strategy-discovery-and-modulation
+description: Методологія конвеєра Research → Discovery → Modulation → Ranking у fx-smc-lab — простір кандидатів (Intraday і Swing), відсікання слабких, покоординатна модуляція параметрів, In-Sample/Out-of-Sample, мінімальна кількість угод і штраф малої вибірки. Використовуй при зміні src/lib/engine/discovery.ts, research.ts або при додаванні нових правил стратегій.
+---
+
+# Strategy Discovery & Modulation
+
+Код: `src/lib/engine/discovery.ts` (`runPipeline`, `modulate`), `src/lib/engine/research.ts`.
+Виконується у Web Worker (`src/workers/pipeline.worker.ts`).
+
+## 1. Research (описовий)
+Волатильність за сесіями/днями тижня (у ATR), частота sweep і реакція ≥1 ATR за 10 барів,
+ефективність зон (FVG/OB/Breaker/OTE: дотик → реакція ≥1 ATR до інвалідації), діапазон барів біля новин.
+Research НЕ впливає на вибір параметрів — це гарантує відсутність витоку OOS.
+
+## 2. Discovery (тільки In-Sample)
+Простір правил (декартовий добуток):
+- trigger: `MSS | BOS | CHoCH` (CHoCH приймає також MSS — це його підтверджений підвид)
+- entry: `FVG | OB | BREAKER | OTE`
+- requireSweep: так/ні · useHtfBias: так/ні (HTF з `HTF_OF`)
+- Intraday: killzones `[LO] [NY AM] [LO+NY AM] ANY`; Swing: Premium/Discount так/ні
+- TP: `2R | 3R | ліквідність ≥ minRR`
+Стилі на ТФ: 5M/15M — Intraday; 1H — обидва; 4H/1D — Swing.
+Відсікання: IS-угод ≥ 70% від мінімуму (Intraday 30, Swing 15), PF ≥ 0.9, E > −0.05R.
+Різноманітність: ≤ 2 кандидати на сімейство `style+trigger+entry`, далі top `maxCandidates`.
+
+## 3. Modulation (тільки In-Sample)
+Покоординатний пошук (≤ 2 проходи), по одному параметру:
+`entryLevel`, `slBufferAtr`, `rr`/`minRR`, `partialAtR`, `breakevenAtR`, `trailAtr` (лише з partial),
+`orderExpiryBars`, `usePremiumDiscount`, `newsWindowMin` (у режимі BLOCK).
+Зміна приймається, лише якщо IS-score росте > 1.0 пункту і угод ≥ мінімуму. Кожна спроба пишеться в `modulationLog`
+(параметр, from → to, метрики до/після, accepted).
+
+## 4. Фінальна оцінка та рейтинг
+Один прогін на всій історії; угоди маркуються `IS`/`OOS` за `entryIndex >= splitIndex`.
+- Повна вибірка має ≥ мінімуму угод, інакше стратегія не потрапляє на сайт.
+- Дедуплікація за сигнатурою угод (різні правила з тими самими угодами = одна стратегія).
+- OOS Consistency = clamp(E_oos / E_is, 0, 1); 0 якщо E_oos ≤ 0 або OOS-угод < 5.
+- Composite Score (див. скіл backtest-and-risk-engine) — критерій за замовчуванням.
+- `rankStrategies` ЗАВЖДИ сортує від найкращої до найгіршої; `rank` = 1..n.
+
+## Правила анти-перенавчання (не порушувати)
+- Жоден крок оптимізації не читає OOS-угоди.
+- Не додавай параметр у модуляцію без розширення тесту `tests/pipeline.test.ts`.
+- Кількість кандидатів × параметрів зростає → підвищуй MIN_IMPROVEMENT або мінімум угод.
+- Синтетичні дані мають вбудовані патерни "маніпуляція → displacement": результати на них — демо, не доказ edge.
