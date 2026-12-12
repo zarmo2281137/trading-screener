@@ -1,6 +1,6 @@
 name: Multi-asset backtest (Python MSS → OB)
 
-# Завантажує з Yahoo 1H (~2 роки) і 15M (~60 днів) по всіх інструментах, проганяє Python-порт
+# Завантажує з Yahoo 1H (~2 роки), 15M і 5M (~60 днів) по всіх інструментах, проганяє Python-порт
 # стратегії і рушій додатка для звірки, комітить зведені результати в цю ж гілку.
 on:
   push:
@@ -31,12 +31,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Fetch Yahoo data
         run: |
-          mkdir -p python/yearly/1H python/yearly/15M
+          mkdir -p python/yearly/1H python/yearly/15M python/yearly/5M
+          npx tsx scripts/fetch-yahoo-csv.ts python/yearly/5M 5M | tee python/yearly/fetch-5M.log
           npx tsx scripts/fetch-yahoo-csv.ts python/yearly/1H 1H | tee python/yearly/fetch-1H.log
           npx tsx scripts/fetch-yahoo-csv.ts python/yearly/15M 15M | tee python/yearly/fetch-15M.log
       - name: App engine reference trades
         run: |
-          for f in python/yearly/1H/*.csv python/yearly/15M/*.csv; do
+          for f in python/yearly/1H/*.csv python/yearly/15M/*.csv python/yearly/5M/*.csv; do
             b=$(basename "$f" .csv); sym=${b%_*}; tf=${b#*_}
             npx tsx scripts/export-strategy-trades.ts "$f" "$sym" "$tf" 0.25 "MSS → OB · Any session · 2R" "$(dirname "$f")/ts_$b.json" > "$(dirname "$f")/app_$b.log" 2>&1 || echo "app failed $b"
           done
@@ -44,6 +45,7 @@ jobs:
         run: |
           python python/multi_asset_report.py python/yearly/1H --months 12 --risk 0.25
           python python/multi_asset_report.py python/yearly/15M --months 12 --risk 0.25
+          python python/multi_asset_report.py python/yearly/5M --months 12 --risk 0.25
       - name: Commit results
         run: |
           gzip -f python/yearly/*/*.csv
