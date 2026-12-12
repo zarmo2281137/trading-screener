@@ -26,6 +26,9 @@ export interface TfState {
   lastEvent: { type: StructureType; dir: Dir; level: number; time: number; barsAgo: number } | null;
   /** Позиція ціни в діапазоні останніх підтверджених свінгів: 0 = низ (discount), 100 = верх (premium) */
   pdPct: number | null;
+  /** Межі діапазону premium/discount (останні підтверджені swing low / high). Немає у звітах до 2026-12-12. */
+  rangeLow?: number | null;
+  rangeHigh?: number | null;
   zonesAbove: ZoneBrief[];
   zonesBelow: ZoneBrief[];
   liqAbove: LevelBrief | null;
@@ -84,6 +87,8 @@ export function analyzeState(bars: Bar[], tf: Timeframe, swingN = 2): TfState {
     tf, bars: bars.length, lastTime: bars[t].time, close, atr, trend: det.trend[t], regime: det.regime[t],
     lastEvent: ev ? { type: ev.type, dir: ev.dir, level: ev.level, time: bars[ev.index].time, barsAgo: t - ev.index } : null,
     pdPct,
+    rangeLow: Number.isFinite(lo) ? lo : null,
+    rangeHigh: Number.isFinite(hi) ? hi : null,
     // зона, в якій зараз ціна, показується першою в напрямку її дії
     zonesAbove: [...inside.filter((z) => z.dir === -1), ...zonesAbove].slice(0, 2),
     zonesBelow: [...inside.filter((z) => z.dir === 1), ...zonesBelow].slice(0, 2),

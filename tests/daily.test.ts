@@ -92,7 +92,9 @@ describe('текстовий MTF-аналіз і сценарії', async () => 
       for (const tf of ['1D', '4H', '1H'] as Timeframe[]) data[tf] = getDataset(sym, tf, END).bars;
       const a = an(sym, data);
       const o = buildOutlook(a);
-      expect(o.mtf.length).toBeGreaterThanOrEqual(a.states.length);
+      expect(o.mtf).toHaveLength(a.states.length);
+      expect(o.conclusion.length).toBeGreaterThan(0);
+      for (const sc of o.scenarios) { expect(sc.why.length).toBeGreaterThan(0); expect(sc.confirm.length).toBeGreaterThan(0); }
       expect(o.scenarios.length).toBeGreaterThan(0);
       for (const sc of o.scenarios) {
         if (sc.dir === 1) for (const t of sc.targets) expect(t.price).toBeGreaterThan(a.price);

@@ -178,22 +178,39 @@ export default function DailyTab() {
                   </tr>
                   {isOpen && (
                     <tr className="border-t border-line bg-panel2/40"><td colSpan={13} className="px-3 py-2 text-[11px]">
-                      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                        <div>
-                          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-lime">Мультитаймфрейм-аналіз</div>
-                          <ul className="list-disc space-y-0.5 pl-4">{ol.mtf.map((x, i) => <li key={i}>{x}</li>)}</ul>
-                        </div>
-                        <div>
-                          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-lime">Куди може піти ціна</div>
-                          {ol.scenarios.map((sc, i) => (
-                            <div key={i} className={`mb-1.5 border-l-2 pl-2 ${sc.dir === 1 ? 'border-bull' : sc.dir === -1 ? 'border-bear' : 'border-line'}`}>
-                              <div className={`font-semibold ${sc.dir === 1 ? 'text-bull' : sc.dir === -1 ? 'text-bear' : ''}`}>{sc.title}</div>
-                              <div>{sc.text}</div>
-                            </div>
-                          ))}
-                          <div className="text-[10px] text-mute">Сценарії побудовані автоматично з поточної структури, зон і ліквідності. Це не прогноз і не фінансова порада.</div>
-                        </div>
+                      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-lime">Мультитаймфрейм-аналіз</div>
+                      <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
+                        {ol.mtf.map((b) => (
+                          <div key={b.tf} className="border border-line p-2">
+                            <div className="mb-1 font-semibold">{b.title}</div>
+                            <ul className="list-disc space-y-0.5 pl-4 leading-snug">{b.lines.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                          </div>
+                        ))}
                       </div>
+                      <div className="mt-2 border-l-2 border-lime pl-2">
+                        <div className="font-semibold">Висновок по таймфреймах</div>
+                        {ol.conclusion.map((x, i) => <p key={i} className="leading-snug">{x}</p>)}
+                      </div>
+                      <div className="mb-1 mt-3 text-[10px] font-semibold uppercase tracking-wider text-lime">Куди може піти ціна</div>
+                      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                        {ol.scenarios.map((sc, i) => (
+                          <div key={i} className={`border-l-2 pl-2 ${sc.dir === 1 ? 'border-bull' : sc.dir === -1 ? 'border-bear' : 'border-line'}`}>
+                            <div className={`font-semibold ${sc.dir === 1 ? 'text-bull' : sc.dir === -1 ? 'text-bear' : ''}`}>{sc.title}</div>
+                            <p className="leading-snug">{sc.text}</p>
+                            <div className="mt-1 text-[10px] uppercase text-mute">Чому</div>
+                            <ul className="list-disc space-y-0.5 pl-4 leading-snug">{sc.why.map((x, k) => <li key={k}>{x}</li>)}</ul>
+                            <div className="mt-1 text-[10px] uppercase text-mute">Що має підтвердити</div>
+                            <ul className="list-disc space-y-0.5 pl-4 leading-snug">{sc.confirm.map((x, k) => <li key={k}>{x}</li>)}</ul>
+                          </div>
+                        ))}
+                      </div>
+                      {ol.watch.length > 0 && (
+                        <div className="mt-2">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-lime">Що відстежувати далі</div>
+                          <ul className="list-disc space-y-0.5 pl-4 leading-snug">{ol.watch.map((x, k) => <li key={k}>{x}</li>)}</ul>
+                        </div>
+                      )}
+                      <div className="mt-1 text-[10px] text-mute">Текст побудовано автоматично з поточної структури, зон і ліквідності (закриті бари). Це сценарії, а не прогноз і не фінансова порада.</div>
                       <details className="my-2"><summary className="cursor-pointer text-mute">Коротке зведення</summary>
                         <ul className="mt-1 list-disc space-y-0.5 pl-4">{a.summary.map((x, i) => <li key={i}>{x}</li>)}</ul>
                       </details>
