@@ -170,8 +170,13 @@ def _parse_time(s: str) -> Optional[int]:
 
 def load_csv(path: str) -> List[Bar]:
     """CSV як в імпорті додатка: Date/Time,Open,High,Low,Close[,Volume]; час — UTC."""
-    with open(path, newline='', encoding='utf-8-sig') as f:
-        text = f.read()
+    if path.endswith('.gz'):
+        import gzip
+        with gzip.open(path, 'rt', encoding='utf-8-sig') as f:
+            text = f.read()
+    else:
+        with open(path, newline='', encoding='utf-8-sig') as f:
+            text = f.read()
     lines = [l for l in text.splitlines() if l.strip()]
     delim = max([',', ';', '\t'], key=lambda d: len(lines[0].split(d)))
     header = [h.strip().lower().replace('<', '').replace('>', '').replace('"', '') for h in lines[0].split(delim)]
