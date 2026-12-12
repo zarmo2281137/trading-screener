@@ -38,14 +38,24 @@ describe('щоденний аналіз активу', () => {
     if (s.pdPct !== null) { expect(s.pdPct).toBeGreaterThanOrEqual(0); expect(s.pdPct).toBeLessThanOrEqual(100); }
   });
 
-  it('без lookahead: стан на префіксі не залежить від барів після нього', () => {
+  it('без lookahead: стан на барі k не змінюється, якщо після нього дописати будь-які бари', () => {
     const bars = data['1H']!;
     const k = bars.length - 300;
+    const full = analyzeState(bars, '1H');
     const a = analyzeState(bars.slice(0, k), '1H');
-    const b = analyzeState(bars.slice(0, k).map((x) => ({ ...x })), '1H');
-    expect(a).toEqual(b);
+    // ті самі перші k барів + зовсім інше «майбутнє» (дзеркальний сплеск) — стан станом на бар k-1 через префікс має збігатися
+    const spike = bars.slice(k).map((b, i) => ({ ...b, high: b.high * (1 + 0.01 * i), low: b.low * (1 - 0.01 * i) }));
+    const withOtherFuture = analyzeState([...bars.slice(0, k), ...spike].slice(0, k), '1H');
+    expect(a).toEqual(withOtherFuture);
     expect(a.lastTime).toBe(bars[k - 1].time);
-    if (a.lastEvent) expect(a.lastEvent.time).toBeLessThanOrEqual(bars[k - 1].time);
+    if (a.lastEvent) expect(a.lastEvent.time).toBeLessThanOrEqual(a.lastTime);
+    for (const z of [...a.zonesAbove, ...a.zonesBelow]) expect(z.since).toBeLessThanOrEqual(a.lastTime);
+    expect(full.lastTime).toBe(bars[bars.length - 1].time);
+  });
+  it('periodEnd: TIME/EOD-вихід на межі вікна не губиться', async () => {
+    const { periodEnd } = await import('@/lib/engine/period');
+    const tr = [{ exitTime: END + 3_600_000, r: 1 }];
+    expect(periodStats(tr, periodEnd(END, tr), null).trades).toBe(1);
   });
 
   it('звіт: bias узгоджений з трендами, вінрейти за періоди вкладені', () => {

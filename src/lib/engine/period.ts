@@ -9,6 +9,13 @@ export interface PeriodStats { days: number | null; trades: number; wins: number
 
 export const DAY_MS = 86_400_000;
 
+/** Кінець періоду: кінець вікна, але не раніше за останній вихід (TIME/EOD-виходи мають час закриття бару = кінець вікна + крок) */
+export function periodEnd(windowEnd: number, trades: PeriodTrade[]): number {
+  let e = windowEnd;
+  for (const t of trades) if (t.exitTime > e) e = t.exitTime;
+  return e;
+}
+
 export function periodStats(trades: PeriodTrade[], endTime: number, days: number | null): PeriodStats {
   const from = days === null ? -Infinity : endTime - days * DAY_MS;
   let n = 0, wins = 0, sumR = 0;

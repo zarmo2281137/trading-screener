@@ -78,7 +78,8 @@ export default function DailyTab() {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const clientRef = useRef<PipelineClient | null>(null);
-  useEffect(() => () => clientRef.current?.terminate(), []);
+  const aliveRef = useRef(true);
+  useEffect(() => () => { aliveRef.current = false; clientRef.current?.terminate(); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -89,7 +90,7 @@ export default function DailyTab() {
         if (res.ok) server = (await res.json()) as DailyReport;
       } catch { /* немає файлу */ }
       try { const raw = localStorage.getItem(LOCAL_KEY); if (raw) local = JSON.parse(raw) as DailyReport; } catch { /* ignore */ }
-      const best = [server, local].filter((r): r is DailyReport => !!r && r.version === 1 && Array.isArray(r.assets)).sort((a, b) => b.generatedAt - a.generatedAt)[0] ?? null;
+      const best = [server, local].filter((r): r is DailyReport => !!r && r.version === 1 && Array.isArray(r.assets) && r.assets.some((a) => a.states.length > 0)).sort((a, b) => b.generatedAt - a.generatedAt)[0] ?? null;
       if (!alive) return;
       setReport(best);
       if (!best) setLoadErr('Щоденний звіт ще не згенеровано (GitHub Action ще не запускався). Можна порахувати зараз у браузері.');
@@ -103,6 +104,7 @@ export default function DailyTab() {
     const assets: AssetDaily[] = [];
     try {
       for (const inst of INSTRUMENTS) {
+        if (!aliveRef.current) return;
         const data: Partial<Record<Timeframe, Bar[]>> = {};
         const errors: string[] = [];
         for (const tf of TFS) {
@@ -112,13 +114,15 @@ export default function DailyTab() {
         setBusy(`${inst.symbol}: аналіз структури і стратегій…`);
         assets.push(await client.daily(inst.symbol, data, errors));
       }
+      // жоден інструмент не отримав даних — не зберігаємо порожній звіт (інакше він «перекриє» нормальний серверний)
+      if (!assets.some((a) => a.states.length > 0)) throw new Error('Не вдалося отримати дані жодного інструмента (Yahoo недоступний?). Звіт не змінено.');
       const r: DailyReport = { version: 1, generatedAt: Date.now(), day: utcDay(Date.now()), source: 'browser', settings: DAILY_SETTINGS, assets };
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify(r)); } catch { /* ignore */ }
       setReport(r); setLoadErr(null);
     } catch (e) {
-      setLoadErr(e instanceof Error ? e.message : String(e));
+      if (aliveRef.current) setLoadErr(e instanceof Error ? e.message : String(e));
     } finally {
-      client.terminate(); clientRef.current = null; setBusy(null);
+      client.terminate(); clientRef.current = null; if (aliveRef.current) setBusy(null);
     }
   };
 
@@ -135,6 +139,7 @@ export default function DailyTab() {
             {stale && <span className="text-warn"> · застарів</span>}
           </span>
         ) : <span className="text-mute">{loadErr ?? 'Завантаження звіту…'}</span>}
+        {report && loadErr && <span className="text-bear">{loadErr}</span>}
         <button disabled={!!busy} onClick={recompute}
           className="ml-auto rounded-sm border border-line px-2 py-0.5 hover:border-lime/70 disabled:opacity-40"
           title="Порахувати аналіз зараз у браузері (≈ 1–2 хв, реальні дані Yahoo)">{busy ? 'Рахую…' : 'Перерахувати зараз'}</button>
@@ -144,8 +149,8 @@ export default function DailyTab() {
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full border-collapse">
           <thead><tr>
-            <th className="th">Інструмент</th><th className="th text-right">Ціна</th><th className="th text-right">Зміна</th><th className="th">Bias</th>
-            <th className="th">1D</th><th className="th">4H</th><th className="th">1H</th><th className="th text-right">PDH / PDL</th>
+            <th className="th">Інструмент</th><th className="th text-right">Ціна</th><th className="th text-right" title="Від закриття попереднього дня">Зміна</th><th className="th">Bias</th>
+            <th className="th">1D</th><th className="th">4H</th><th className="th">1H</th><th className="th text-right" title="High / Low попереднього дня">PDH / PDL</th>
             <th className="th">Найкраща стратегія</th><th className="th text-right">WR 12м</th><th className="th text-right">WR 1м</th><th className="th text-right">WR 3м</th>
           </tr></thead>
           <tbody>

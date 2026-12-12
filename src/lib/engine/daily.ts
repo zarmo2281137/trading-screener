@@ -2,7 +2,7 @@ import type { Bar, Dir, Regime, StrategyResult, StructureType, Timeframe, Zone }
 import { STYLES_FOR_TF, getInstrument } from '../instruments';
 import { detectSMC, levelActiveAt, zoneActiveAt } from './smcDetector';
 import { runPipeline } from './discovery';
-import { periodStats, PeriodStats } from './period';
+import { DAY_MS, periodEnd, periodStats, PeriodStats } from './period';
 
 /**
  * Щоденний аналіз активу: поточний стан SMC/ICT на кількох ТФ + найкращі стратегії з вінрейтом за періоди.
@@ -92,7 +92,8 @@ export function analyzeState(bars: Bar[], tf: Timeframe, swingN = 2): TfState {
   };
 }
 
-export function strategyBrief(s: StrategyResult, endTime: number): StrategyBrief {
+export function strategyBrief(s: StrategyResult, windowEnd: number): StrategyBrief {
+  const endTime = periodEnd(windowEnd, s.trades);
   const last = s.trades.length ? s.trades[s.trades.length - 1] : null;
   return {
     tf: s.timeframe, name: s.name, style: s.params.style,
@@ -131,8 +132,12 @@ export function analyzeAsset(symbol: string, data: Partial<Record<Timeframe, Bar
   strategies.sort((a, b) => b.score - a.score);
 
   const fastest = states.length ? states.reduce((a, b) => (b.lastTime > a.lastTime ? b : a)) : null;
+  // «Попередній день» — останній денний бар, що повністю закрився ДО бару з поточною ціною.
+  // (Для ф'ючерсів/індексів денний бар Yahoo відкривається не о 00:00 UTC, тож останній 1D-бар може бути тим самим днем, що й ціна.)
   const daily = data['1D'];
-  const prevDay = daily && daily.length ? daily[daily.length - 1] : null;
+  const refT = fastest?.lastTime ?? Infinity;
+  let prevDay: Bar | null = null;
+  if (daily) for (let i = daily.length - 1; i >= 0; i--) if (daily[i].time + DAY_MS <= refT) { prevDay = daily[i]; break; }
   const price = fastest?.close ?? prevDay?.close ?? 0;
   const biasScore = states.reduce((s, x) => s + x.trend, 0);
   const bias: AssetDaily['bias'] = states.length && states.every((x) => x.trend === 1) ? 'BULL'

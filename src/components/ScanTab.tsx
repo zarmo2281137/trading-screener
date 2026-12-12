@@ -5,7 +5,7 @@ import { INSTRUMENTS, STYLES_FOR_TF, getInstrument } from '@/lib/instruments';
 import { fetchReal } from '@/lib/data/realData';
 import { PipelineClient } from '@/workers/protocol';
 import { downloadText } from '@/lib/engine/export';
-import { periodStats, PeriodStats, WR_PERIODS } from '@/lib/engine/period';
+import { periodEnd, periodStats, PeriodStats, WR_PERIODS } from '@/lib/engine/period';
 import { useStore } from './store';
 
 /**
@@ -60,6 +60,7 @@ export default function ScanTab() {
       const v = JSON.parse(raw) as Saved;
       if (!Array.isArray(v.rows) || !v.rows.every((r) => Array.isArray(r.tr))) return;
       setRows(v.rows); setCover(v.cover ?? []); setMonths(v.months); setSavedAt(v.at);
+      if (v.riskPct > 0) st.setSettings({ riskPct: v.riskPct });
     } catch { /* пошкоджений запис — ігноруємо */ }
   }, []);
   const clientRef = useRef<PipelineClient | null>(null);
@@ -95,7 +96,7 @@ export default function ScanTab() {
             key: `${symbol}|${tf}|${s.id}`, symbol, tf, name: s.name, style: s.params.style, n: s.metrics.trades, wr: s.metrics.winRate,
             pf: s.metrics.profitFactor, e: s.metrics.expectancyR, net: s.metrics.netProfitPct, dd: s.metrics.maxDrawdownPct, score: s.compositeScore,
             oosN: s.oosMetrics.trades, oosE: s.oosMetrics.expectancyR, oosNet: s.oosMetrics.netProfitPct, isE: s.isMetrics.expectancyR,
-            end: res.window.endTime, tr: s.trades.map((t) => [t.exitTime, +t.r.toFixed(4)] as [number, number]),
+            end: periodEnd(res.window.endTime, s.trades), tr: s.trades.map((t) => [t.exitTime, +t.r.toFixed(4)] as [number, number]),
           });
         }
         cov.push({ symbol, tf, bars: real.bars.length, days: Math.round((res.window.endTime - res.window.startTime) / 86_400_000), found: res.strategies.length });
@@ -110,7 +111,7 @@ export default function ScanTab() {
     if (!cancelRef.current && acc.length) {
       const at = Date.now();
       try { localStorage.setItem(STORE_KEY, JSON.stringify({ at, months, riskPct: st.settings.riskPct, rows: acc, cover: cov } satisfies Saved)); setSavedAt(at); }
-      catch { /* переповнене сховище — просто не зберігаємо */ }
+      catch { try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ } /* переповнене сховище — не зберігаємо і прибираємо старий скан, щоб він не повернувся */ }
     }
     setProg((p) => ({ ...p, done: cancelRef.current ? p.done : p.total, msg: cancelRef.current ? 'Скасовано' : 'Готово' }));
     setRunning(false);
