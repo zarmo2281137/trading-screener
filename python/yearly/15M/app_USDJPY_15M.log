@@ -1,6 +1,6 @@
 bars=5568 window=2026-09-21T23:00:00.000Z..2026-12-11T21:45:00.000Z
-#1 BOS → OTE 0.705 · Sweep · Any session · 2R n=49 E=-0.110 score=17.62
-#2 BOS → OTE 0.705 · Any session · 2R n=99 E=-0.100 score=16.35
+#1 BOS → OTE 0.705 · Sweep · Any session · 2R n=49 E=-0.114 score=17.62
+#2 BOS → OTE 0.705 · Any session · 2R n=100 E=-0.082 score=16.35
 NOT in ranking → default params: MSS → OB · Any session · 2R
 {"style":"Intraday","trigger":"MSS","entry":"OB","requireSweep":false,"sweepLookback":20,"useHtfBias":false,"killzones":"ANY","usePremiumDiscount":true,"entryLevel":"PROXIMAL","slBufferAtr":0.25,"tpMode":"RR","rr":2,"minRR":2,"partialAtR":null,"partialPct":0.5,"breakevenAtR":null,"trailAtr":null,"orderExpiryBars":12,"maxHoldBars":80,"newsMode":"IGNORE","newsWindowMin":30,"riskPct":0.25}
 trades=3 WR=0.0% E=-1.181R PF=0.00 net=-0.88% maxDD=0.88%

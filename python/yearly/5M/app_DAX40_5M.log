@@ -1,0 +1,6 @@
+bars=6120 window=2026-09-21T07:00:00.000Z..2026-12-11T16:30:00.000Z
+#1 BOS → OTE 0.705 · Any session · Liq ≥2R n=94 E=0.224 score=35.63
+#2 BOS → OTE 0.705 · LO/NY AM · Liq ≥2R n=64 E=0.108 score=26.36
+NOT in ranking → default params: MSS → OB · Any session · 2R
+{"style":"Intraday","trigger":"MSS","entry":"OB","requireSweep":false,"sweepLookback":20,"useHtfBias":false,"killzones":"ANY","usePremiumDiscount":true,"entryLevel":"PROXIMAL","slBufferAtr":0.25,"tpMode":"RR","rr":2,"minRR":2,"partialAtR":null,"partialPct":0.5,"breakevenAtR":null,"trailAtr":null,"orderExpiryBars":36,"maxHoldBars":240,"newsMode":"IGNORE","newsWindowMin":30,"riskPct":0.25}
+trades=15 WR=46.7% E=0.400R PF=1.79 net=1.50% maxDD=0.81%

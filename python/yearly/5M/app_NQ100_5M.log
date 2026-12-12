@@ -1,0 +1,13 @@
+bars=13498 window=2026-10-02T04:05:00.000Z..2026-12-11T21:55:00.000Z
+#1 BOS → OTE 0.705 · Sweep · LO/NY AM · 3R n=36 E=0.713 score=71.43
+#2 CHoCH → OTE 0.705 · Sweep · HTF Bias · LO/NY AM · Liq ≥2R n=42 E=0.339 score=58.87
+#3 BOS → OTE 0.705 · Sweep · LO/NY AM · Liq ≥2R n=30 E=0.511 score=55.41
+#4 BOS → OB · Any session · 4R n=69 E=0.182 score=34.51
+#5 MSS → OTE 0.705 · Sweep · Any session · 3R n=46 E=0.209 score=34.28
+#6 CHoCH → OTE 0.705 · HTF Bias · LO/NY AM · Liq ≥2R n=51 E=0.181 score=32.74
+#7 MSS → OTE 0.705 · Any session · 2.5R n=44 E=0.151 score=30.87
+#8 BOS → OB · Any session · Liq ≥1.5R n=48 E=0.134 score=29.88
+#9 MSS → OB · Any session · Liq ≥2R n=39 E=0.053 score=22.07
+NOT in ranking → default params: MSS → OB · Any session · 2R
+{"style":"Intraday","trigger":"MSS","entry":"OB","requireSweep":false,"sweepLookback":20,"useHtfBias":false,"killzones":"ANY","usePremiumDiscount":true,"entryLevel":"PROXIMAL","slBufferAtr":0.25,"tpMode":"RR","rr":2,"minRR":2,"partialAtR":null,"partialPct":0.5,"breakevenAtR":null,"trailAtr":null,"orderExpiryBars":36,"maxHoldBars":240,"newsMode":"IGNORE","newsWindowMin":30,"riskPct":0.25}
+trades=18 WR=44.4% E=0.204R PF=1.35 net=0.91% maxDD=1.30%

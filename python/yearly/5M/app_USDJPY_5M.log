@@ -1,0 +1,10 @@
+bars=16691 window=2026-09-21T23:00:00.000Z..2026-12-11T21:55:00.000Z
+#1 MSS → OTE 0.705 · Sweep · Any session · 2.5R n=32 E=0.262 score=37.16
+#2 MSS → OTE 0.705 · Any session · 4R n=47 E=0.243 score=35.94
+#3 CHoCH → OTE 0.705 · Sweep · LO/NY AM · Liq ≥2R n=62 E=0.175 score=32.32
+#4 BOS → OTE 0.705 · Sweep · LO · 3R n=31 E=0.061 score=22.08
+#5 BOS → FVG · Any session · 2R n=37 E=-0.210 score=18.56
+#6 CHoCH → OTE 0.705 · Sweep · LO · Liq ≥2R n=30 E=-0.107 score=17.87
+NOT in ranking → default params: MSS → OB · Any session · 2R
+{"style":"Intraday","trigger":"MSS","entry":"OB","requireSweep":false,"sweepLookback":20,"useHtfBias":false,"killzones":"ANY","usePremiumDiscount":true,"entryLevel":"PROXIMAL","slBufferAtr":0.25,"tpMode":"RR","rr":2,"minRR":2,"partialAtR":null,"partialPct":0.5,"breakevenAtR":null,"trailAtr":null,"orderExpiryBars":36,"maxHoldBars":240,"newsMode":"IGNORE","newsWindowMin":30,"riskPct":0.25}
+trades=23 WR=34.8% E=-0.018R PF=0.97 net=-0.12% maxDD=1.37%
