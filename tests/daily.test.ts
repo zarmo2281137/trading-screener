@@ -82,3 +82,26 @@ describe('щоденний аналіз активу', () => {
     expect(a.bias).toBe('MIXED');
   });
 });
+
+describe('текстовий MTF-аналіз і сценарії', async () => {
+  const { buildOutlook } = await import('@/lib/engine/outlook');
+  const { analyzeAsset: an } = await import('@/lib/engine/daily');
+  for (const sym of ['EURUSD', 'XAUUSD', 'NQ100']) {
+    it(`${sym}: цілі з правильного боку ціни, скасування — з протилежного`, () => {
+      const data: Partial<Record<Timeframe, Bar[]>> = {};
+      for (const tf of ['1D', '4H', '1H'] as Timeframe[]) data[tf] = getDataset(sym, tf, END).bars;
+      const a = an(sym, data);
+      const o = buildOutlook(a);
+      expect(o.mtf.length).toBeGreaterThanOrEqual(a.states.length);
+      expect(o.scenarios.length).toBeGreaterThan(0);
+      for (const sc of o.scenarios) {
+        if (sc.dir === 1) for (const t of sc.targets) expect(t.price).toBeGreaterThan(a.price);
+        if (sc.dir === -1) for (const t of sc.targets) expect(t.price).toBeLessThan(a.price);
+        if (sc.invalidation && sc.dir !== 0) expect(Math.sign(sc.invalidation.price - a.price)).toBe(-sc.dir);
+      }
+    });
+  }
+  it('без даних — без сценаріїв', () => {
+    expect(buildOutlook(analyzeAsset('EURUSD', {})).scenarios).toHaveLength(0);
+  });
+});

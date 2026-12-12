@@ -6,6 +6,7 @@ import { fetchReal } from '@/lib/data/realData';
 import { PipelineClient } from '@/workers/protocol';
 import { AssetDaily, DAILY_SETTINGS, DAILY_STATE_TFS, DAILY_STRATEGY_TFS, DailyReport, TfState, ZoneBrief, utcDay } from '@/lib/engine/daily';
 import type { PeriodStats } from '@/lib/engine/period';
+import { buildOutlook } from '@/lib/engine/outlook';
 import { useStore } from './store';
 
 /**
@@ -149,7 +150,7 @@ export default function DailyTab() {
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full border-collapse">
           <thead><tr>
-            <th className="th">Інструмент</th><th className="th text-right">Ціна</th><th className="th text-right" title="Від закриття попереднього дня">Зміна</th><th className="th">Bias</th>
+            <th className="th">Інструмент</th><th className="th text-right">Ціна</th><th className="th text-right" title="Від закриття попереднього дня">Зміна</th><th className="th">Bias</th><th className="th" title="Основний сценарій: найближча ціль і рівень скасування">Сценарій</th>
             <th className="th">1D</th><th className="th">4H</th><th className="th">1H</th><th className="th text-right" title="High / Low попереднього дня">PDH / PDL</th>
             <th className="th">Найкраща стратегія</th><th className="th text-right">WR 12м</th><th className="th text-right">WR 1м</th><th className="th text-right">WR 3м</th>
           </tr></thead>
@@ -159,6 +160,7 @@ export default function DailyTab() {
               const tr = (tf: Timeframe) => { const s = a.states.find((x) => x.tf === tf); return s ? trendCell(s.trend) : <span className="text-mute">н/д</span>; };
               const best = a.strategies[0];
               const isOpen = open === a.symbol;
+              const ol = buildOutlook(a);
               return (
                 <React.Fragment key={a.symbol}>
                   <tr onClick={() => setOpen(isOpen ? null : a.symbol)} className="cursor-pointer border-t border-line hover:bg-panel2">
@@ -166,6 +168,7 @@ export default function DailyTab() {
                     <td className="td num text-right">{a.price ? a.price.toFixed(d) : '—'}</td>
                     <td className={`td num text-right ${a.chg1dPct == null ? 'text-mute' : a.chg1dPct >= 0 ? 'text-bull' : 'text-bear'}`}>{a.chg1dPct == null ? '—' : `${a.chg1dPct >= 0 ? '+' : ''}${a.chg1dPct.toFixed(2)}%`}</td>
                     <td className="td"><span className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold ${BIAS[a.bias].c}`}>{BIAS[a.bias].l}</span></td>
+                    <td className={`td max-w-[240px] truncate num ${ol.scenarios[0]?.dir === 1 ? 'text-bull' : ol.scenarios[0]?.dir === -1 ? 'text-bear' : 'text-mute'}`} title={ol.headline}>{ol.headline}</td>
                     <td className="td">{tr('1D')}</td><td className="td">{tr('4H')}</td><td className="td">{tr('1H')}</td>
                     <td className="td num text-right">{a.pdh != null && a.pdl != null ? `${a.pdh.toFixed(d)} / ${a.pdl.toFixed(d)}` : '—'}</td>
                     <td className="td max-w-[280px] truncate" title={best?.name}>{best ? <><span className="text-mute">{best.tf}</span> {best.name}</> : <span className="text-mute">не знайдено</span>}</td>
@@ -174,8 +177,26 @@ export default function DailyTab() {
                     <td className="td num text-right">{best ? <WrCell p={best.wr.m3} /> : '—'}</td>
                   </tr>
                   {isOpen && (
-                    <tr className="border-t border-line bg-panel2/40"><td colSpan={12} className="px-3 py-2 text-[11px]">
-                      <ul className="mb-2 list-disc space-y-0.5 pl-4">{a.summary.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                    <tr className="border-t border-line bg-panel2/40"><td colSpan={13} className="px-3 py-2 text-[11px]">
+                      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                        <div>
+                          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-lime">Мультитаймфрейм-аналіз</div>
+                          <ul className="list-disc space-y-0.5 pl-4">{ol.mtf.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                        </div>
+                        <div>
+                          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-lime">Куди може піти ціна</div>
+                          {ol.scenarios.map((sc, i) => (
+                            <div key={i} className={`mb-1.5 border-l-2 pl-2 ${sc.dir === 1 ? 'border-bull' : sc.dir === -1 ? 'border-bear' : 'border-line'}`}>
+                              <div className={`font-semibold ${sc.dir === 1 ? 'text-bull' : sc.dir === -1 ? 'text-bear' : ''}`}>{sc.title}</div>
+                              <div>{sc.text}</div>
+                            </div>
+                          ))}
+                          <div className="text-[10px] text-mute">Сценарії побудовані автоматично з поточної структури, зон і ліквідності. Це не прогноз і не фінансова порада.</div>
+                        </div>
+                      </div>
+                      <details className="my-2"><summary className="cursor-pointer text-mute">Коротке зведення</summary>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4">{a.summary.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                      </details>
                       <div className="grid grid-cols-1 gap-2 md:grid-cols-3">{a.states.map((s) => <StateCard key={s.tf} s={s} d={d} />)}</div>
                       {a.strategies.length > 0 && (
                         <table className="mt-2 w-full border-collapse">
