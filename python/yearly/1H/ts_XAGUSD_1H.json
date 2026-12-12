@@ -1,0 +1,63 @@
+{
+ "params": {
+  "style": "Intraday",
+  "trigger": "MSS",
+  "entry": "OB",
+  "requireSweep": false,
+  "sweepLookback": 20,
+  "useHtfBias": false,
+  "killzones": "ANY",
+  "usePremiumDiscount": true,
+  "entryLevel": "PROXIMAL",
+  "slBufferAtr": 0.25,
+  "tpMode": "RR",
+  "rr": 2,
+  "minRR": 2,
+  "partialAtR": null,
+  "partialPct": 0.5,
+  "breakevenAtR": null,
+  "trailAtr": null,
+  "orderExpiryBars": 3,
+  "maxHoldBars": 20,
+  "newsMode": "IGNORE",
+  "newsWindowMin": 30,
+  "riskPct": 0.25
+ },
+ "window": {
+  "startIndex": 8053,
+  "splitIndex": 12049,
+  "endIndex": 13762,
+  "startTime": 1765465200000,
+  "splitTime": 1787763600000,
+  "endTime": 1797022800000,
+  "months": 12
+ },
+ "trades": [
+  {
+   "dir": -1,
+   "signalTime": 1770854400000,
+   "entryTime": 1770865200000,
+   "exitTime": 1770912000000,
+   "entry": 83.7625015258789,
+   "sl": 85.19399316214422,
+   "tp": 80.93701825334827,
+   "grossR": 2,
+   "costR": 0.021141773660454975,
+   "r": 1.9788582263395451,
+   "reason": "TP"
+  },
+  {
+   "dir": 1,
+   "signalTime": 1785348000000,
+   "entryTime": 1785351600000,
+   "exitTime": 1785427200000,
+   "entry": 57.7374984741211,
+   "sl": 56.79088226700504,
+   "tp": 59.593230888353204,
+   "grossR": 1.1989972318753284,
+   "costR": 0.06637289828362551,
+   "r": 1.1326243335917028,
+   "reason": "TIME"
+  }
+ ]
+}

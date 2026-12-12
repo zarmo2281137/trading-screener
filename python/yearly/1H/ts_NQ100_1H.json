@@ -1,0 +1,36 @@
+{
+ "params": {
+  "style": "Intraday",
+  "trigger": "MSS",
+  "entry": "OB",
+  "requireSweep": false,
+  "sweepLookback": 20,
+  "useHtfBias": false,
+  "killzones": "ANY",
+  "usePremiumDiscount": true,
+  "entryLevel": "PROXIMAL",
+  "slBufferAtr": 0.25,
+  "tpMode": "RR",
+  "rr": 2,
+  "minRR": 2,
+  "partialAtR": null,
+  "partialPct": 0.5,
+  "breakevenAtR": null,
+  "trailAtr": null,
+  "orderExpiryBars": 3,
+  "maxHoldBars": 20,
+  "newsMode": "IGNORE",
+  "newsWindowMin": 30,
+  "riskPct": 0.25
+ },
+ "window": {
+  "startIndex": 8020,
+  "splitIndex": 12019,
+  "endIndex": 13732,
+  "startTime": 1765465200000,
+  "splitTime": 1787767200000,
+  "endTime": 1797022800000,
+  "months": 12
+ },
+ "trades": []
+}
