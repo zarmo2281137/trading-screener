@@ -3,11 +3,11 @@ import { fmtDuration } from '@/lib/time';
 import type { Layers } from './store';
 
 export const COLORS = {
-  bull: '#10B981', bear: '#EF4444', warn: '#F59E0B', low: '#EAB308', poi: '#3B82F6', liq: '#8B5CF6', mute: '#8B95A7', ink: '#E5E7EB',
+  bull: '#3DFFB4', bear: '#FF4D6D', warn: '#FFB547', low: '#E8E36A', lime: '#C6FF3D', magenta: '#FF3DCB', mute: '#8A8A99', ink: '#ECECF1', bg: '#0B0B0F',
 };
-export const TOP3_COLORS = [COLORS.bull, COLORS.poi, COLORS.liq];
+export const TOP3_COLORS = [COLORS.lime, COLORS.magenta, '#4DD6FF'];
 const IMPACT_COL: Record<Impact, string> = { High: COLORS.bear, Medium: COLORS.warn, Low: COLORS.low };
-const SESSION_COL: Record<Session, string> = { ASIA: COLORS.liq, LONDON: COLORS.poi, NY_AM: COLORS.warn, NY_PM: COLORS.bull };
+const SESSION_COL: Record<Session, string> = { ASIA: COLORS.magenta, LONDON: COLORS.lime, NY_AM: COLORS.warn, NY_PM: COLORS.bull };
 const SESSION_NAME: Record<Session, string> = { ASIA: 'Азія', LONDON: 'Лондон', NY_AM: 'NY AM', NY_PM: 'NY PM' };
 
 export interface TradeSet { trades: Trade[]; color: string | null; label: string; strategyId: string }
@@ -24,6 +24,7 @@ export interface OverlayModel {
   evById: Map<number, StructureEvent>;
   killRuns: { from: number; to: number; session: Session }[];
   digits: number;
+  window: BacktestWindow | null;
 }
 export interface View {
   from: number; to: number; w: number; h: number; plotW: number; plotH: number;
@@ -73,6 +74,50 @@ export function buildNews(bars: Bar[], news: NewsEvent[], currencies: string[]):
 
 function font(ctx: CanvasRenderingContext2D, px = 10, weight = '400') {
   ctx.font = `${weight} ${px}px "JetBrains Mono", ui-monospace, monospace`;
+}
+
+/** Вікно бектесту: затемнення до startIndex + лінії «Старт бектесту» та «IS | OOS» */
+export interface BacktestWindow { startIndex: number; splitIndex: number; endIndex: number }
+
+function drawWindowDim(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View) {
+  const w = m.window;
+  if (!w || w.startIndex <= 0) return;
+  if (w.startIndex < v.from) return;
+  const x = v.x(w.startIndex - 0.5);
+  if (x === null || x <= 0) return;
+  ctx.fillStyle = 'rgba(11,11,15,0.62)';
+  ctx.fillRect(0, 0, Math.min(x, v.plotW), v.plotH);
+}
+
+function tag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, col: string, side: 'l' | 'r') {
+  font(ctx, 9, '500');
+  const tw = ctx.measureText(text).width + 8;
+  const x0 = side === 'r' ? x + 3 : x - 3 - tw;
+  ctx.fillStyle = 'rgba(11,11,15,0.88)';
+  ctx.fillRect(x0, y - 9, tw, 13);
+  ctx.strokeStyle = hexA(col, 0.7);
+  ctx.strokeRect(x0 + 0.5, y - 8.5, tw - 1, 12);
+  ctx.fillStyle = col;
+  ctx.fillText(text, x0 + 4, y + 1);
+}
+
+function drawWindowLines(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View) {
+  const w = m.window;
+  if (!w) return;
+  const xs = v.x(w.startIndex - 0.5);
+  const inView = (i: number) => i >= v.from && i <= v.to;
+  if (xs !== null && inView(w.startIndex)) {
+    ctx.strokeStyle = COLORS.lime; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(xs, 0); ctx.lineTo(xs, v.plotH); ctx.stroke();
+    ctx.lineWidth = 1;
+    tag(ctx, 'Старт бектесту', xs, 30, COLORS.lime, 'r');
+  }
+  const xp = v.x(w.splitIndex - 0.5);
+  if (xp !== null && inView(w.splitIndex)) {
+    ctx.strokeStyle = COLORS.magenta; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(xp, 0); ctx.lineTo(xp, v.plotH); ctx.stroke(); ctx.setLineDash([]);
+    tag(ctx, 'IS | OOS', xp, xs !== null && Math.abs(xp - xs) < 120 ? 48 : 30, COLORS.magenta, 'r');
+  }
 }
 
 function drawKillzones(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View) {
@@ -142,7 +187,7 @@ function drawLiquidity(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View, 
     const end = l.toIndex ?? last;
     const x1 = v.x(Math.max(l.fromIndex, v.from - 1)), x2 = v.x(end), y = v.y(l.price);
     if (x1 === null || x2 === null || y === null) continue;
-    const col = l.side === 'BSL' ? COLORS.liq : COLORS.poi;
+    const col = l.side === 'BSL' ? COLORS.magenta : COLORS.lime;
     const ended = l.toIndex !== undefined;
     ctx.strokeStyle = hexA(col, ended ? 0.45 : 0.9);
     ctx.setLineDash([5, 3]);
@@ -163,7 +208,7 @@ function drawLiquidity(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View, 
 
 function zoneColor(z: Zone): string {
   if (z.kind === 'FVG') return z.dir === 1 ? COLORS.bull : COLORS.bear;
-  if (z.kind === 'OB') return z.dir === 1 ? COLORS.poi : COLORS.liq;
+  if (z.kind === 'OB') return z.dir === 1 ? COLORS.lime : COLORS.magenta;
   return z.dir === 1 ? COLORS.low : COLORS.warn;
 }
 
@@ -174,7 +219,7 @@ function drawZone(ctx: CanvasRenderingContext2D, z: Zone, m: OverlayModel, v: Vi
   if (x1 === null || x2 === null || yt === null || yb === null) return;
   const col = zoneColor(z);
   const w = Math.max(2, x2 - x1);
-  ctx.fillStyle = hexA(col, 0.10 * opts.alpha + (opts.highlight ? 0.12 : 0));
+  ctx.fillStyle = hexA(col, 0.09 * opts.alpha + (opts.highlight ? 0.14 : 0));
   ctx.fillRect(x1, yt, w, yb - yt);
   ctx.strokeStyle = hexA(col, opts.highlight ? 1 : 0.6 * opts.alpha + 0.1);
   ctx.lineWidth = opts.highlight ? 1.8 : 1;
@@ -210,7 +255,7 @@ function drawZones(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View) {
 function drawEvent(ctx: CanvasRenderingContext2D, e: StructureEvent, v: View, highlight: boolean) {
   const x1 = v.x(e.swingIndex), x2 = v.x(e.index), y = v.y(e.level);
   if (x1 === null || x2 === null || y === null) return;
-  const col = highlight ? COLORS.poi : e.dir === 1 ? COLORS.bull : COLORS.bear;
+  const col = highlight ? COLORS.magenta : e.dir === 1 ? COLORS.bull : COLORS.bear;
   ctx.strokeStyle = hexA(col, highlight ? 1 : 0.85);
   ctx.lineWidth = highlight ? 2 : e.type === 'BOS' ? 1 : 1.4;
   ctx.setLineDash(e.type === 'BOS' ? [4, 3] : []);
@@ -258,14 +303,14 @@ function drawOTE(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View) {
   const x1 = v.x(e.index), x2 = v.x(Math.min(m.bars.length - 1, e.index + 100));
   const y1 = v.y(p1), y2 = v.y(p2), ym = v.y(pm);
   if (x1 === null || x2 === null || y1 === null || y2 === null || ym === null) return;
-  ctx.fillStyle = hexA(COLORS.poi, 0.13);
+  ctx.fillStyle = hexA(COLORS.lime, 0.13);
   ctx.fillRect(x1, Math.min(y1, y2), Math.max(4, x2 - x1), Math.abs(y2 - y1));
-  ctx.strokeStyle = hexA(COLORS.poi, 0.8);
+  ctx.strokeStyle = hexA(COLORS.lime, 0.8);
   ctx.setLineDash([2, 2]);
   ctx.beginPath(); ctx.moveTo(x1, ym); ctx.lineTo(Math.max(x1 + 4, x2), ym); ctx.stroke();
   ctx.setLineDash([]);
   font(ctx, 9);
-  ctx.fillStyle = COLORS.poi;
+  ctx.fillStyle = COLORS.lime;
   ctx.fillText('OTE 0.618–0.786', x1 + 3, Math.min(y1, y2) - 3);
 }
 
@@ -299,12 +344,12 @@ function drawTrade(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View, t: T
   const dirCol = t.dir === 1 ? COLORS.bull : COLORS.bear;
   const mcol = set.color ?? dirCol;
   if (boxes) {
-    ctx.fillStyle = 'rgba(239,68,68,0.15)';
+    ctx.fillStyle = 'rgba(255,77,109,0.17)';
     ctx.fillRect(xe, Math.min(ye, ysl), w, Math.abs(ysl - ye));
-    ctx.fillStyle = 'rgba(16,185,129,0.15)';
+    ctx.fillStyle = 'rgba(61,255,180,0.14)';
     ctx.fillRect(xe, Math.min(ye, ytp), w, Math.abs(ytp - ye));
     if (isSel) {
-      ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 1.2;
+      ctx.strokeStyle = COLORS.magenta; ctx.lineWidth = 1.4;
       const top = Math.min(ysl, ytp), bot = Math.max(ysl, ytp);
       ctx.strokeRect(xe + 0.5, top, w, bot - top);
       ctx.lineWidth = 1;
@@ -341,7 +386,7 @@ function drawTrade(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View, t: T
   ctx.fillStyle = mcol;
   triangle(ctx, xe, t.dir === 1 ? ye + 3 : ye - 3, t.dir, 5);
   if (isSel) {
-    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = COLORS.magenta; ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.arc(xe, t.dir === 1 ? ye + 10 : ye - 10, 9, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
   }
   // мітка R (+ тривалість)
@@ -380,6 +425,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, m: OverlayModel, v: V
   ctx.lineWidth = 1;
   ctx.textAlign = 'left';
   const L = m.layers;
+  drawWindowDim(ctx, m, v);
   if (L.killzones) drawKillzones(ctx, m, v);
   if (L.pd) drawPD(ctx, m, v);
   if (L.liquidity) drawLiquidity(ctx, m, v, 'liquidity');
@@ -408,6 +454,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, m: OverlayModel, v: V
   }
   if (L.news) drawNews(ctx, m, v);
   drawTrades(ctx, m, v);
+  drawWindowLines(ctx, m, v);
   ctx.restore();
 }
 

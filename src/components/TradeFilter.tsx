@@ -4,16 +4,17 @@ import { useStore } from './store';
 
 export default function TradeFilterControl() {
   const { tradeFilter, setTradeFilter } = useStore();
-  const btn = (k: typeof tradeFilter.kind, l: string) => (
-    <button key={k} onClick={() => setTradeFilter({ ...tradeFilter, kind: k })}
-      className={`px-2 py-0.5 text-[11px] ${tradeFilter.kind === k ? 'bg-poi/25 text-ink' : 'text-mute hover:text-ink'}`}>{l}</button>
-  );
+  const chip = (k: typeof tradeFilter.kind, l: string) => {
+    const on = tradeFilter.kind === k;
+    return (
+      <button key={k} onClick={() => setTradeFilter({ ...tradeFilter, kind: k })} aria-pressed={on}
+        className={`rounded-sm border px-2 py-0.5 text-[11px] font-medium transition-all duration-150 ${on ? 'border-lime bg-lime/15 text-lime shadow-[0_0_10px_rgba(198,255,61,.2)]' : 'border-line text-mute hover:border-lime/50 hover:text-ink'}`}>{l}</button>
+    );
+  };
   return (
     <div className="flex items-center gap-1">
-      <span className="text-[10px] uppercase text-mute">Фільтр угод</span>
-      <div className="flex overflow-hidden rounded border border-line">
-        {btn('all', 'Усі')}{btn('wins', 'Wins')}{btn('losses', 'Losses')}{btn('last', 'Останні N')}
-      </div>
+      <span className="lbl mr-1">Угоди</span>
+      {chip('all', 'Усі')}{chip('wins', 'Wins')}{chip('losses', 'Losses')}{chip('last', 'Останні N')}
       {tradeFilter.kind === 'last' && (
         <input type="number" min={1} className="inp w-14" value={tradeFilter.n}
           onChange={(e) => setTradeFilter({ ...tradeFilter, n: Math.max(1, Math.round(+e.target.value || 1)) })} />

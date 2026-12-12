@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import type { Metrics, RankCriterion, StrategyResult } from '@/lib/types';
 import { fmtDuration } from '@/lib/time';
 import { useStore } from './store';
-import { Empty, Sparkline, StyleBadge, fmtPF, fmtPct, fmtRn, signClass } from './ui';
+import { Empty, RankBadge, Sparkline, StyleBadge, backtestLabel, fmtPF, fmtPct, fmtRn, signClass } from './ui';
 
 const CRITERIA: { v: RankCriterion; l: string }[] = [
   { v: 'composite', l: 'Composite Score' },
@@ -79,20 +79,41 @@ function Detail({ s }: { s: StrategyResult }) {
 }
 
 export default function RankingTab() {
-  const { ranked, selected, selectStrategy, criterion, setCriterion, result, run, running } = useStore();
+  const { ranked, selected, selectStrategy, criterion, setCriterion, result, run, running, settings, setSettings, styleFilter } = useStore();
   const [open, setOpen] = useState<string | null>(null);
-  if (!result) return <Empty><div>{running ? 'Виконується пошук стратегій…' : <><div className="mb-2">Рейтинг порожній — запустіть цикл.</div><button className="btn btn-primary" onClick={run}>▶ Запустити цикл</button></>}</div></Empty>;
+  if (!result) return <Empty><div>{running ? 'Виконується пошук стратегій…' : <><div className="mb-2">Рейтинг порожній — запустіть цикл.</div><button className="btn btn-primary" onClick={run}>Запустити цикл</button></>}</div></Empty>;
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b border-line px-2 py-1">
-        <span className="text-[10px] uppercase text-mute">Критерій сортування</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5">
+        <span className="num text-[11px] text-lime">{backtestLabel(result.window, settings.isSplit)}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-1.5">
+        <span className="lbl">Критерій сортування</span>
         <select className="inp" value={criterion} onChange={(e) => setCriterion(e.target.value as RankCriterion)}>
           {CRITERIA.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
         </select>
         <span className="text-mute">Найкращі зверху · стратегій: <span className="num text-ink">{ranked.length}</span></span>
         <span className="ml-auto text-[10px] text-mute">Клік по рядку — вибір стратегії для графіка та журналу угод; ▸ — деталі</span>
       </div>
-      {ranked.length === 0 ? <Empty>Жодна стратегія не пройшла фільтри (мін. кількість угод, IS-критерії) для обраного стилю.</Empty> : (
+      {ranked.length === 0 ? (
+        result.strategies.length > 0 ? (
+          <Empty>Для стилю «{styleFilter}» стратегій немає. Оберіть «Усі» або інший стиль.</Empty>
+        ) : (
+          <div className="flex flex-1 items-start justify-center p-5">
+            <div className="clip-corner max-w-[560px] border border-lime/30 bg-panel2 p-5">
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-warn">Стратегій немає</div>
+              <p className="text-[13px] leading-relaxed">
+                За обраний період жодна стратегія не набрала мінімальну кількість угод (Intraday ≥ 30, Swing ≥ 15). Для 4H/1D оберіть 12–24 міс або всю історію.
+              </p>
+              <p className="num mt-2 text-[10px] text-mute">{backtestLabel(result.window, settings.isSplit)}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button className="btn btn-primary" onClick={() => setSettings({ backtestMonths: 12 })}>Перейти на 12 міс</button>
+                <button className="btn" onClick={() => setSettings({ backtestMonths: null })}>Уся історія</button>
+              </div>
+            </div>
+          </div>
+        )
+      ) : (
         <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full border-collapse">
             <thead>
@@ -109,9 +130,9 @@ export default function RankingTab() {
                 const m = s.metrics, isSel = selected?.id === s.id, isOpen = open === s.id;
                 return (
                   <React.Fragment key={s.id}>
-                    <tr onClick={() => selectStrategy(s.id)} className={`cursor-pointer border-t border-line hover:bg-panel2 ${isSel ? 'bg-poi/10 shadow-[inset_2px_0_0_#3B82F6]' : ''}`}>
+                    <tr onClick={() => selectStrategy(s.id)} className={`cursor-pointer border-t border-line transition-colors duration-150 hover:bg-panel2 ${isSel ? 'bg-lime/[0.07] shadow-[inset_3px_0_0_#C6FF3D]' : ''}`}>
                       <td className="td"><button className="text-mute hover:text-ink" onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : s.id); }}>{isOpen ? '▾' : '▸'}</button></td>
-                      <td className="td num font-semibold">{s.rank}</td>
+                      <td className="td"><RankBadge rank={s.rank} /></td>
                       <td className="td max-w-[300px] truncate" title={s.name}>{s.name}</td>
                       <td className="td"><StyleBadge style={s.params.style} /></td>
                       <td className="td num text-right">{m.trades}</td>

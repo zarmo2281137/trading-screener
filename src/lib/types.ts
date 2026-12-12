@@ -308,6 +308,8 @@ export interface PipelineSettings {
   riskPct: number;
   maxCandidates: number; // скільки найкращих кандидатів модулювати
   swingN: number;
+  /** Вікно бектесту: останні N місяців історії (null = уся історія). За замовчуванням 6. Бари до вікна — лише прогрів індикаторів/структури/HTF. */
+  backtestMonths?: number | null;
 }
 
 export type PipelineStage = 'idle' | 'research' | 'discovery' | 'modulation' | 'ranking' | 'done' | 'error';
@@ -320,6 +322,8 @@ export interface PipelineProgress {
 
 export interface PipelineResult {
   research: ResearchReport;
+  /** Межі бектесту: перший бар вікна, перший OOS-бар, останній бар */
+  window: { startIndex: number; splitIndex: number; endIndex: number; startTime: number; splitTime: number; endTime: number; months: number | null };
   strategies: StrategyResult[]; // відсортовані за composite
   candidatesTested: number;
   candidatesPassed: number;

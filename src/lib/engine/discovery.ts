@@ -14,7 +14,8 @@ import { hashString } from '../rng';
  * Конвеєр: Research → Discovery → Modulation → Ranking.
  *
  * Захист від перенавчання:
- *  - Discovery і Modulation бачать ЛИШЕ In-Sample (перші isSplit барів).
+ *  - Вікно бектесту = останні backtestMonths місяців (за замовч. 6); IS = перші isSplit барів вікна.
+ *  - Discovery і Modulation бачать ЛИШЕ In-Sample.
  *  - OOS використовується один раз — для фінальної оцінки та OOS Consistency в Composite Score.
  *  - Мінімальна кількість угод (Intraday 30+, Swing 15+) на повній вибірці, ≥70% цього на IS.
  *  - Штраф малої вибірки n/(n+20) в Composite.
@@ -100,7 +101,15 @@ export function runPipeline(input: PipelineInput, onProgress: (p: PipelineProgre
   const { bars, profile, settings } = input;
   const tf = settings.timeframe;
   const step = TF_MS[tf];
-  const split = Math.floor(bars.length * settings.isSplit);
+  // Вікно бектесту: останні N місяців (за замовчуванням 6). Бари до вікна — прогрів детектора/ATR/HTF.
+  const months = settings.backtestMonths === undefined ? 6 : settings.backtestMonths;
+  const last = bars.length - 1;
+  let start = 0;
+  if (months !== null && months > 0) {
+    const from = bars[last].time - months * 30.4375 * 86_400_000;
+    while (start < last && bars[start].time < from) start++;
+  }
+  const split = start + Math.floor((bars.length - start) * settings.isSplit);
   const relNews = input.news.filter((e) => e.impact === 'High' && profile.currencies.includes(e.currency));
 
   // ---------- 1. Research ----------
@@ -122,7 +131,7 @@ export function runPipeline(input: PipelineInput, onProgress: (p: PipelineProgre
   const total = grids.reduce((s, g) => s + g.length, 0);
   for (const grid of grids) {
     for (const p of grid) {
-      const trades = runBacktest(ctx, p, 0, split - 1);
+      const trades = runBacktest(ctx, p, start, split - 1);
       tested++;
       const minIS = Math.ceil(MIN_TRADES[p.style] * 0.7);
       if (trades.length >= minIS) {
@@ -151,21 +160,21 @@ export function runPipeline(input: PipelineInput, onProgress: (p: PipelineProgre
   const seen = new Set<string>();
   picked.forEach((cand, ci) => {
     onProgress({ stage: 'modulation', progress: 0.6 + 0.35 * (ci / Math.max(1, picked.length)), message: `Модуляція ${ci + 1}/${picked.length}: ${strategyName(cand.params)}` });
-    const { params, log } = modulate(ctx, cand, split);
+    const { params, log } = modulate(ctx, cand, start, split);
     const id = strategyId(settings.symbol, tf, params);
     if (seen.has(id)) return;
     seen.add(id);
     // ---------- фінальна оцінка: повна вибірка + OOS ----------
-    const trades = runBacktest(ctx, params, 0, bars.length - 1);
+    const trades = runBacktest(ctx, params, start, last);
     const isT = trades.filter((t) => t.sample === 'IS');
     const oosT = trades.filter((t) => t.sample === 'OOS');
-    const full = computeMetrics(trades, params.riskPct, bars[0].time);
+    const full = computeMetrics(trades, params.riskPct, bars[start].time);
     if (full.trades < MIN_TRADES[params.style]) return;
     // дедуплікація: різні правила, що дають ідентичний набір угод (напр. CHoCH→OB ≡ MSS→OB)
     const sig = trades.map((t) => `${t.entryIndex}:${t.exitIndex}:${t.r.toFixed(4)}`).join('|');
     if (seen.has(sig)) return;
     seen.add(sig);
-    const ism = computeMetrics(isT, params.riskPct, bars[0].time);
+    const ism = computeMetrics(isT, params.riskPct, bars[start].time);
     const oosm = computeMetrics(oosT, params.riskPct, bars[split]?.time);
     const cons = oosConsistency(ism.expectancyR, oosm.expectancyR, oosm.trades);
     results.push({
@@ -178,11 +187,12 @@ export function runPipeline(input: PipelineInput, onProgress: (p: PipelineProgre
   onProgress({ stage: 'ranking', progress: 0.97, message: 'Ранжування стратегій…' });
   const strategies = rankStrategies(results, 'composite');
   onProgress({ stage: 'done', progress: 1, message: `Готово: ${strategies.length} стратегій` });
-  return { research, strategies, candidatesTested: tested, candidatesPassed: evaluated.length, durationMs: Date.now() - t0 };
+  const window = { startIndex: start, splitIndex: split, endIndex: last, startTime: bars[start].time, splitTime: bars[Math.min(split, last)].time, endTime: bars[last].time, months };
+  return { research, window, strategies, candidatesTested: tested, candidatesPassed: evaluated.length, durationMs: Date.now() - t0 };
 }
 
 /** Покоординатна модуляція параметрів на In-Sample з логом змін */
-export function modulate(ctx: BacktestContext, cand: Evaluated, split: number): { params: StrategyParams; log: ModulationStep[] } {
+export function modulate(ctx: BacktestContext, cand: Evaluated, start: number, split: number): { params: StrategyParams; log: ModulationStep[] } {
   let cur = { ...cand.params };
   let curM = cand.m;
   let curScore = cand.score;
@@ -210,7 +220,7 @@ export function modulate(ctx: BacktestContext, cand: Evaluated, split: number): 
         if (v === cur[key]) continue;
         if (key === 'trailAtr' && v !== null && cur.partialAtR === null) continue;
         const p = { ...cur, [key]: v } as StrategyParams;
-        const tr = runBacktest(ctx, p, 0, split - 1);
+        const tr = runBacktest(ctx, p, start, split - 1);
         if (tr.length < minIS) continue;
         const m = computeMetrics(tr, p.riskPct);
         const s = isScore(m);

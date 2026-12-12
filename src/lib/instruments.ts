@@ -94,8 +94,8 @@ export const MIN_TRADES: Record<TradeStyle, number> = { Intraday: 30, Swing: 15 
 
 /** Кількість барів генерованої історії на ТФ */
 export const DEFAULT_BARS: Record<Timeframe, number> = {
-  '5M': 15000,
-  '15M': 12000,
+  '5M': 40000, // ≈ 6 міс. бектесту + прогрів
+  '15M': 14500,
   '1H': 9000,
   '4H': 6000,
   '1D': 3000,

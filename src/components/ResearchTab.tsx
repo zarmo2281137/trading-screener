@@ -6,12 +6,12 @@ import { useStore } from './store';
 import { C, Empty, WEEKDAYS } from './ui';
 
 const REGIME_LABEL: Record<Regime, string> = { TREND: 'Тренд', RANGE: 'Рейндж', HIGH_VOL: 'Висока волатильність' };
-const REGIME_COL: Record<Regime, string> = { TREND: C.bull, RANGE: C.poi, HIGH_VOL: C.warn };
+const REGIME_COL: Record<Regime, string> = { TREND: C.bull, RANGE: C.lime, HIGH_VOL: C.warn };
 
-function Bar({ v, max, color = C.poi }: { v: number; max: number; color?: string }) {
+function Bar({ v, max, color = C.lime }: { v: number; max: number; color?: string }) {
   return (
-    <div className="h-2 w-full rounded bg-line">
-      <div className="h-full rounded" style={{ width: `${Math.min(100, (v / (max || 1)) * 100)}%`, background: color }} />
+    <div className="h-2 w-full bg-line">
+      <div className="h-full" style={{ width: `${Math.min(100, (v / (max || 1)) * 100)}%`, background: color }} />
     </div>
   );
 }
@@ -76,7 +76,7 @@ export default function ResearchTab() {
       <Section title="Волатильність по днях тижня">
         {r.volByWeekday.map((s) => (
           <div key={s.weekday} className="mb-0.5 grid grid-cols-[130px_1fr_46px] items-center gap-2">
-            <span>{WEEKDAYS[s.weekday]}</span><Bar v={s.avgRangeAtr} max={maxWd} color={C.liq} />
+            <span>{WEEKDAYS[s.weekday]}</span><Bar v={s.avgRangeAtr} max={maxWd} color={C.magenta} />
             <span className="num text-right">{s.avgRangeAtr.toFixed(2)}</span>
           </div>
         ))}

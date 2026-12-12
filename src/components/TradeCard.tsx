@@ -20,12 +20,12 @@ function Row({ k, v, cls = '' }: { k: string; v: React.ReactNode; cls?: string }
 export default function TradeCard({ trade: t, strategy, profile, onClose }: { trade: Trade; strategy: StrategyResult | null; profile: InstrumentProfile; onClose: () => void }) {
   const d = profile.digits;
   return (
-    <div className="card pointer-events-auto absolute right-[74px] top-8 z-30 w-[290px] max-h-[75%] overflow-auto p-2 text-[11px] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="card pointer-events-auto absolute right-[74px] top-2 z-30 max-h-[92%] w-[290px] overflow-auto border-magenta/40 p-2.5 text-[11px] shadow-2xl shadow-black" onClick={(e) => e.stopPropagation()}>
       <div className="mb-1 flex items-center justify-between">
         <div className="font-medium">
           <span className={t.dir === 1 ? 'text-bull' : 'text-bear'}>{t.dir === 1 ? '▲ LONG' : '▼ SHORT'}</span>
           <span className="num ml-2 text-mute">#{t.id}</span>
-          <span className={`ml-2 rounded border px-1 text-[9px] ${t.sample === 'OOS' ? 'border-poi/60 text-poi' : 'border-line text-mute'}`}>{t.sample}</span>
+          <span className={`ml-2 rounded-sm border px-1 text-[9px] ${t.sample === 'OOS' ? 'border-magenta/70 text-magenta' : 'border-line text-mute'}`}>{t.sample}</span>
         </div>
         <button className="text-mute hover:text-ink" onClick={onClose} aria-label="Закрити">✕</button>
       </div>
@@ -36,7 +36,7 @@ export default function TradeCard({ trade: t, strategy, profile, onClose }: { tr
       <Row k="SL" v={t.sl.toFixed(d)} cls="text-bear" />
       <Row k="TP" v={t.tp.toFixed(d)} cls="text-bull" />
       <Row k="Partial" v={t.partialPrice !== null ? t.partialPrice.toFixed(d) : '—'} cls="text-warn" />
-      <div className="my-1 border-t border-line pt-1 text-[10px] uppercase text-mute">Виходи</div>
+      <div className="my-1 border-t border-line pt-1 lbl">Виходи</div>
       {t.exits.map((e, i) => (
         <div key={i} className="flex justify-between gap-2 py-[1px]">
           <span>{REASON[e.reason] ?? e.reason} <span className="num text-mute">{Math.round(e.pct * 100)}%</span></span>

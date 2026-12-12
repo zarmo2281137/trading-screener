@@ -34,7 +34,7 @@ function loadCorrelation(): Promise<Corr> {
 
 function cellStyle(r: number): React.CSSProperties {
   const a = Math.min(1, Math.abs(r)) * 0.75;
-  return { background: r >= 0 ? `rgba(16,185,129,${a})` : `rgba(239,68,68,${a})` };
+  return { background: r >= 0 ? `rgba(61,255,180,${a})` : `rgba(255,77,109,${a})` };
 }
 
 export default function RiskExportTab() {

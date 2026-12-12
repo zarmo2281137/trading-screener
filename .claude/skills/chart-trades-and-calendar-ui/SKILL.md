@@ -5,10 +5,18 @@ description: Як рендерити в fx-smc-lab свічковий графі
 
 # Chart, Trades & Calendar UI
 
-## Дизайн-токени (tailwind.config.ts)
-Фон `#0A0D12`, панелі `#111620`, межі `#1E2634`; текст `#E5E7EB` / приглушений `#8B95A7`.
-Bull/прибуток `#10B981`; bear/збиток/просадка/High-Impact `#EF4444`; Medium-Impact/часткові `#F59E0B`; Low `#EAB308`;
-POI/ліквідність/виділення `#3B82F6` / `#8B5CF6`. Шрифти: Inter (UI), JetBrains Mono + `tabular-nums` для всіх чисел.
+## Дизайн-токени «Графіт + неон» (tailwind.config.ts, globals.css)
+Фон `#0B0B0F` (+ зерно 3.5%), панелі `#15151C`, вторинна поверхня `#1C1C25`, роздільники `#24242E`, неонова межа `rgba(198,255,61,.12)` (`border-edge`);
+текст `#ECECF1` / приглушений `#8A8A99`. Акценти: lime `#C6FF3D` (активне, primary, фокус, вибраний рядок), magenta `#FF3DCB` (OOS, обрана угода, порівняння).
+Bull `#3DFFB4`; bear/збиток/просадка/High `#FF4D6D`; Medium/часткові `#FFB547`; Low `#E8E36A`. POI/ліквідність — lime і magenta з низькою альфою.
+Шрифти: Space Grotesk (UI; кирилиця — fallback Onest) + JetBrains Mono з `tabular-nums` для всіх чисел (`.num`).
+Форма: кутова (радіус ≤ 4px), `clip-path` лише для 1–2 hero-елементів (`.clip-corner`, `.clip-tag`), неонове світіння на hover/focus (`shadow-neon`), 150 мс, `prefers-reduced-motion`.
+Утиліти: `.btn`, `.btn-primary`, `.inp`, `.card`, `.lbl`, `.seg` (сегментований перемикач, `aria-pressed`), `.th/.td`.
+
+## Лейаут
+Ліва панель (232px / 64px): логотип, розділи (`store.section`), інструменти, статус конвеєра, запуск. Верхня смуга: ТФ, стиль, Період бектесту (`settings.backtestMonths`, за замовч. 6), шари, режим угод, новини, CSV.
+Розділ «Графік» — графік на всю висоту + колонка KPI/equity; інші розділи — графік ≥ 56vh і картка розділу знизу.
+Вікно бектесту (`result.window`): затемнення до `startIndex`, лайм-лінія «Старт бектесту», маджента-пунктир «IS | OOS» (overlay.ts); видимий діапазон = вікно (>1500 барів — останні ~600), кнопка «Показати все вікно».
 
 ## Графік
 - `lightweight-charts@4.2` — свічки + volume. Дані — `time` у секундах (UTCTimestamp).

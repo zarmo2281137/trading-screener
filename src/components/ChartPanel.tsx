@@ -7,6 +7,7 @@ import {
   OverlayModel, TOP3_COLORS, TradeSet, View, buildKillRuns, buildNews, drawOverlay, hitTestNews, hitTestTrades,
 } from './overlay';
 import TradeCard from './TradeCard';
+import TradeFilterControl from './TradeFilter';
 import { IMPACT_COLOR } from './ui';
 import { fmtDateTime } from '@/lib/time';
 
@@ -38,16 +39,20 @@ export default function ChartPanel() {
       if (disposed || !wrapRef.current) return;
       chart = lc.createChart(wrapRef.current, {
         autoSize: true,
-        layout: { background: { type: lc.ColorType.Solid, color: '#0A0D12' }, textColor: '#8B95A7', fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: 10 },
-        grid: { vertLines: { color: '#111620' }, horzLines: { color: '#111620' } },
-        crosshair: { mode: lc.CrosshairMode.Normal, vertLine: { color: '#3B4660', labelBackgroundColor: '#1E2634' }, horzLine: { color: '#3B4660', labelBackgroundColor: '#1E2634' } },
-        rightPriceScale: { borderColor: '#1E2634', scaleMargins: { top: 0.08, bottom: 0.2 } },
-        timeScale: { borderColor: '#1E2634', timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7 },
+        layout: { background: { type: lc.ColorType.Solid, color: '#0B0B0F' }, textColor: '#8A8A99', fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: 10 },
+        grid: { vertLines: { color: '#1A1A22' }, horzLines: { color: '#1A1A22' } },
+        crosshair: {
+          mode: lc.CrosshairMode.Normal,
+          vertLine: { color: '#C6FF3D', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2A2A36' },
+          horzLine: { color: '#C6FF3D', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2A2A36' },
+        },
+        rightPriceScale: { borderColor: '#24242E', scaleMargins: { top: 0.08, bottom: 0.2 } },
+        timeScale: { borderColor: '#24242E', timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7, minBarSpacing: 0.01 },
       });
       const series = chart.addCandlestickSeries({
-        upColor: '#10B981', downColor: '#EF4444', borderVisible: false, wickUpColor: '#10B981', wickDownColor: '#EF4444',
+        upColor: '#3DFFB4', downColor: '#FF4D6D', borderVisible: false, wickUpColor: '#3DFFB4', wickDownColor: '#FF4D6D',
       });
-      const vol = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' }, color: '#3B466088' });
+      const vol = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' }, color: '#8A8A9930' });
       vol.priceScale().applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
       chartRef.current = chart; seriesRef.current = series; volRef.current = vol;
       chart.subscribeCrosshairMove((p) => {
@@ -96,11 +101,26 @@ export default function ChartPanel() {
     const dg = data.profile.digits;
     series.applyOptions({ priceFormat: { type: 'price', precision: dg, minMove: Math.pow(10, -dg) } });
     series.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close })));
-    vol.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, value: b.volume, color: b.close >= b.open ? '#10B98155' : '#EF444455' })));
+    vol.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, value: b.volume, color: b.close >= b.open ? '#3DFFB43A' : '#FF4D6D3A' })));
     const n = data.bars.length;
     chart.timeScale().setVisibleLogicalRange({ from: n - 160, to: n + 8 });
     dirtyRef.current++;
   }, [ready, data]);
+
+  // ---- видимий діапазон = вікно бектесту (для 5M — лише останні ~600 барів вікна) ----
+  const win = st.result?.window ?? null;
+  const showWindow = (all: boolean) => {
+    const chart = chartRef.current, d = stRef.current.data, w = stRef.current.result?.window;
+    if (!chart || !d || !w) return;
+    let from = w.startIndex;
+    // читабельність: якщо у вікні понад 1500 барів — за замовчуванням лише останні ~600 (5M, 15M, 1H)
+    if (!all && w.endIndex - w.startIndex > 1500) from = Math.max(w.startIndex, w.endIndex - 600);
+    chart.timeScale().setVisibleLogicalRange({ from: from - 2, to: w.endIndex + 8 });
+  };
+  useEffect(() => {
+    if (ready && win) showWindow(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, win]);
 
   // ---- модель оверлею ----
   const tradeSets = useMemo<TradeSet[]>(() => {
@@ -125,9 +145,10 @@ export default function ChartPanel() {
       evById: new Map(det?.structure.map((e) => [e.id, e]) ?? []),
       killRuns: layers.killzones ? buildKillRuns(det) : [],
       digits: data.profile.digits,
+      window: win ? { startIndex: win.startIndex, splitIndex: win.splitIndex, endIndex: win.endIndex } : null,
     };
     dirtyRef.current++;
-  }, [data, det, layers, tradeSets, tradeMode, selTrade, selected]);
+  }, [data, det, layers, tradeSets, tradeMode, selTrade, selected, win]);
 
   // ---- фокус ----
   useEffect(() => {
@@ -171,52 +192,56 @@ export default function ChartPanel() {
   const selCard = selTrade && data ? selTrade : null;
 
   return (
-    <div className="card relative h-full w-full overflow-hidden">
-      <div
-        ref={wrapRef}
-        className="absolute inset-0"
-        onMouseDown={(e) => { downRef.current = pos(e); }}
-        onClick={onClick}
-        onMouseMove={onMove}
-        onMouseLeave={() => { hoverId.current = null; setHoverNews(null); }}
-      />
-      <canvas ref={canvasRef} className="pointer-events-none absolute left-0 top-0 z-10" />
-      <div className="pointer-events-none absolute left-2 top-1 z-20 text-[11px]">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold">{data?.symbol ?? '…'}</span>
-          <span className="num text-mute">{data?.tf}</span>
-          <span ref={ohlcRef} className="num text-mute" />
+    <div className="card flex h-full w-full flex-col overflow-hidden bg-bg">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-panel px-2.5 py-1.5">
+        <span className="text-[13px] font-bold tracking-wide">{data?.symbol ?? '…'}</span>
+        <span className="num text-lime">{data?.tf}</span>
+        <span ref={ohlcRef} className="num hidden text-[10px] text-mute xl:inline" />
+        <div className="ml-auto flex items-center gap-2">
+          <TradeFilterControl />
+          <button className="btn" disabled={!win} onClick={() => showWindow(true)} title="Показати весь період бектесту">Показати все вікно</button>
         </div>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={wrapRef}
+          className="absolute inset-0"
+          onMouseDown={(e) => { downRef.current = pos(e); }}
+          onClick={onClick}
+          onMouseMove={onMove}
+          onMouseLeave={() => { hoverId.current = null; setHoverNews(null); }}
+        />
+        <canvas ref={canvasRef} className="pointer-events-none absolute left-0 top-0 z-10" />
         {tradeMode === 'top3' && (
-          <div className="mt-1 rounded border border-line bg-panel/90 p-1">
+          <div className="pointer-events-none absolute left-2 top-1 z-20 rounded-sm border border-edge bg-panel/90 p-1.5">
             {tradeSets.map((s, i) => (
-              <div key={s.strategyId} className="flex items-center gap-1 text-[10px]">
-                <span className="inline-block h-2 w-2 rounded-sm" style={{ background: TOP3_COLORS[i] }} />
+              <div key={s.strategyId} className="flex items-center gap-1.5 text-[10px]">
+                <span className="inline-block h-2 w-2" style={{ background: TOP3_COLORS[i] }} />
                 <span className="max-w-[260px] truncate">{s.label}</span>
               </div>
             ))}
           </div>
         )}
+        {st.loading && <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/70 text-mute">Генерація даних…</div>}
+        {selCard && data && <TradeCard trade={selCard} strategy={selected} profile={data.profile} onClose={() => st.selectTrade(null)} />}
+        {hoverNews && (
+          <div
+            className="card pointer-events-none absolute z-30 w-[230px] border-lime/30 p-2 text-[11px] shadow-2xl shadow-black"
+            style={{ left: Math.min(hoverNews.x + 10, (wrapRef.current?.clientWidth ?? 600) - 240), top: Math.max(4, hoverNews.y - 90) }}
+          >
+            <div className="mb-0.5 flex items-center gap-1.5">
+              <span className="inline-block h-2 w-2" style={{ background: IMPACT_COLOR[hoverNews.ev.impact] }} />
+              <span className="font-semibold">{hoverNews.ev.currency}</span>
+              <span className="text-mute">{hoverNews.ev.impact}</span>
+            </div>
+            <div className="mb-1">{hoverNews.ev.title}</div>
+            <div className="num text-mute">{fmtDateTime(hoverNews.ev.time)} UTC</div>
+            <div className="num mt-0.5">
+              Actual {hoverNews.ev.actual ?? '—'} · Forecast {hoverNews.ev.forecast ?? '—'} · Previous {hoverNews.ev.previous ?? '—'} {hoverNews.ev.unit}
+            </div>
+          </div>
+        )}
       </div>
-      {st.loading && <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/70 text-mute">Генерація даних…</div>}
-      {selCard && data && <TradeCard trade={selCard} strategy={selected} profile={data.profile} onClose={() => st.selectTrade(null)} />}
-      {hoverNews && (
-        <div
-          className="card pointer-events-none absolute z-30 w-[230px] p-2 text-[11px] shadow-xl"
-          style={{ left: Math.min(hoverNews.x + 10, (wrapRef.current?.clientWidth ?? 600) - 240), top: Math.max(4, hoverNews.y - 90) }}
-        >
-          <div className="mb-0.5 flex items-center gap-1">
-            <span className="inline-block h-2 w-2 rounded-full" style={{ background: IMPACT_COLOR[hoverNews.ev.impact] }} />
-            <span className="font-medium">{hoverNews.ev.currency}</span>
-            <span className="text-mute">{hoverNews.ev.impact}</span>
-          </div>
-          <div className="mb-1">{hoverNews.ev.title}</div>
-          <div className="num text-mute">{fmtDateTime(hoverNews.ev.time)} UTC</div>
-          <div className="num mt-0.5">
-            Actual {hoverNews.ev.actual ?? '—'} · Forecast {hoverNews.ev.forecast ?? '—'} · Previous {hoverNews.ev.previous ?? '—'} {hoverNews.ev.unit}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

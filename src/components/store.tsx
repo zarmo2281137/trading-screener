@@ -35,8 +35,17 @@ export interface DataBundle {
 }
 interface ImportedSet { bars: Bar[]; tf: Timeframe; profile: InstrumentProfile; news: NewsEvent[] }
 
-export interface Settings { isSplit: number; maxCandidates: number; swingN: number; riskPct: number; newsMode: NewsMode; newsWindowMin: number }
-const DEFAULT_SETTINGS: Settings = { isSplit: 0.7, maxCandidates: 10, swingN: 2, riskPct: 1, newsMode: 'IGNORE', newsWindowMin: 30 };
+export interface Settings {
+  isSplit: number; maxCandidates: number; swingN: number; riskPct: number; newsMode: NewsMode; newsWindowMin: number;
+  /** Період бектесту, міс. (null — уся історія) */
+  backtestMonths: number | null;
+}
+const DEFAULT_SETTINGS: Settings = { isSplit: 0.7, maxCandidates: 10, swingN: 2, riskPct: 1, newsMode: 'IGNORE', newsWindowMin: 30, backtestMonths: 6 };
+
+export type Section = 'chart' | 'research' | 'ranking' | 'trades' | 'calendar' | 'risk';
+export const BACKTEST_OPTIONS: { v: number | null; l: string }[] = [
+  { v: 3, l: '3 міс' }, { v: 6, l: '6 міс' }, { v: 12, l: '12 міс' }, { v: 24, l: '24 міс' }, { v: null, l: 'Уся історія' },
+];
 
 export function effectiveStyles(tf: Timeframe, f: StyleFilter): TradeStyle[] {
   return STYLES_FOR_TF[tf].filter((s) => f === 'ALL' || s === f);
@@ -47,6 +56,7 @@ interface Store {
   tf: Timeframe; setTf: (t: Timeframe) => void;
   symbols: string[];
   importCsv: (name: string, text: string) => string[];
+  section: Section; setSection: (s: Section) => void;
   notice: string | null; setNotice: (s: string | null) => void;
   styleFilter: StyleFilter; setStyleFilter: (s: StyleFilter) => void;
   layers: Layers; setLayers: (l: Layers) => void;
@@ -81,6 +91,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [symbol, setSymbolRaw] = useState('EURUSD');
   const [tf, setTfRaw] = useState<Timeframe>('15M');
   const [imports, setImports] = useState<Record<string, ImportedSet>>({});
+  const [section, setSection] = useState<Section>('chart');
   const [notice, setNotice] = useState<string | null>(null);
   const [styleFilter, setStyleFilter] = useState<StyleFilter>('ALL');
   const [layers, setLayers] = useState<Layers>(DEFAULT_LAYERS);
@@ -164,13 +175,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setProgress({ stage: 'research', progress: 0, message: 'Запуск…' });
     const ps: PipelineSettings = {
       symbol: d.symbol, timeframe: d.tf, styles, isSplit: s.isSplit, newsMode: s.newsMode, newsWindowMin: s.newsWindowMin,
-      riskPct: s.riskPct, maxCandidates: s.maxCandidates, swingN: s.swingN,
+      riskPct: s.riskPct, maxCandidates: s.maxCandidates, swingN: s.swingN, backtestMonths: s.backtestMonths,
     };
+    const runKey = `${d.key}|${s.backtestMonths ?? 'all'}`;
     client
       .run({ bars: d.bars, profile: d.profile, news: d.news, settings: ps }, (p) => { if (runIdRef.current === id) setProgress(p); })
       .then((res) => {
         if (runIdRef.current !== id) return;
-        setRunState({ key: d.key, result: res });
+        setRunState({ key: runKey, result: res });
         setSelectedId(null);
         setSelectedTradeId(null);
         setRunning(false);
@@ -186,10 +198,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // автозапуск при зміні набору даних (змінні результати іншого символу ігноруються за key)
   useEffect(() => {
     if (data) run();
-  }, [data, run]);
+  }, [data, run, settings.backtestMonths]);
   useEffect(() => () => { runIdRef.current++; clientRef.current?.terminate(); clientRef.current = null; }, []);
 
-  const result = runState && data && runState.key === data.key ? runState.result : null;
+  const resultKey = data ? `${data.key}|${settings.backtestMonths ?? 'all'}` : '';
+  const result = runState && runState.key === resultKey ? runState.result : null;
 
   const ranked = useMemo(() => {
     if (!result) return [] as StrategyResult[];
@@ -216,7 +229,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setSettings = useCallback((p: Partial<Settings>) => setSettingsRaw((s) => ({ ...s, ...p })), []);
 
   const value: Store = {
-    symbol, setSymbol, tf, setTf, symbols, importCsv, notice, setNotice, styleFilter, setStyleFilter, layers, setLayers,
+    symbol, setSymbol, tf, setTf, symbols, importCsv, section, setSection, notice, setNotice, styleFilter, setStyleFilter, layers, setLayers,
     tradeMode, setTradeMode, tradeFilter, setTradeFilter, settings, setSettings, criterion, setCriterion,
     data, loading, det, result, running, ranked, selected, selectStrategy, selectedTradeId, selectTrade, focus, focusRange, run,
   };

@@ -3,8 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Impact, TradeStyle } from '@/lib/types';
 
 export const C = {
-  bull: '#10B981', bear: '#EF4444', warn: '#F59E0B', low: '#EAB308', poi: '#3B82F6', liq: '#8B5CF6',
-  ink: '#E5E7EB', mute: '#8B95A7', line: '#1E2634', panel: '#111620', bg: '#0A0D12',
+  bull: '#3DFFB4', bear: '#FF4D6D', warn: '#FFB547', low: '#E8E36A', lime: '#C6FF3D', magenta: '#FF3DCB',
+  ink: '#ECECF1', mute: '#8A8A99', line: '#24242E', panel: '#15151C', bg: '#0B0B0F',
 };
 export const IMPACT_COLOR: Record<Impact, string> = { High: C.bear, Medium: C.warn, Low: C.low };
 export const IMPACT_LABEL: Record<Impact, string> = { High: 'High', Medium: 'Medium', Low: 'Low' };
@@ -24,13 +24,13 @@ export function fmtPF(v: number): string { return Number.isFinite(v) ? v.toFixed
 export const signClass = (v: number) => (v > 0 ? 'text-bull' : v < 0 ? 'text-bear' : 'text-mute');
 
 export function StyleBadge({ style }: { style: TradeStyle }) {
-  const c = style === 'Intraday' ? 'border-poi/60 text-poi' : 'border-liq/60 text-liq';
-  return <span className={`rounded border px-1 text-[9px] uppercase ${c}`}>{style}</span>;
+  const c = style === 'Intraday' ? 'border-lime/60 text-lime' : 'border-magenta/60 text-magenta';
+  return <span className={`rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-wider ${c}`}>{style}</span>;
 }
 export function ImpactChip({ impact }: { impact: Impact }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-line px-1 text-[10px]" style={{ color: IMPACT_COLOR[impact] }}>
-      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: IMPACT_COLOR[impact] }} />
+    <span className="inline-flex items-center gap-1 rounded-sm border border-line px-1 text-[10px]" style={{ color: IMPACT_COLOR[impact] }}>
+      <span className="inline-block h-1.5 w-1.5" style={{ background: IMPACT_COLOR[impact] }} />
       {IMPACT_LABEL[impact]}
     </span>
   );
@@ -47,9 +47,9 @@ export function Popover({ label, children, align = 'left', width = 260 }: { labe
   }, [open]);
   return (
     <div className="relative" ref={ref}>
-      <button className="btn" onClick={() => setOpen((o) => !o)}>{label} <span className="text-mute">▾</span></button>
+      <button className={`btn ${open ? 'border-lime shadow-neon' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{label} <span className="text-mute">▾</span></button>
       {open && (
-        <div className={`absolute top-full z-50 mt-1 rounded border border-line bg-panel p-2 shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`} style={{ width }}>
+        <div className={`absolute top-full z-50 mt-1 rounded-sm border border-lime/30 bg-panel p-2.5 shadow-2xl shadow-black ${align === 'right' ? 'right-0' : 'left-0'}`} style={{ width }}>
           {children}
         </div>
       )}
@@ -73,6 +73,35 @@ export function Sparkline({ values, w = 70, h = 20 }: { values: number[]; w?: nu
       <polyline points={pts} fill="none" stroke={up ? C.bull : C.bear} strokeWidth={1.2} />
     </svg>
   );
+}
+
+export function Seg<T extends string | number | null>({ value, options, onChange, label }: { value: T; options: { v: T; l: string; title?: string }[]; onChange: (v: T) => void; label?: string }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={String(o.v)} aria-pressed={o.v === value} title={o.title} onClick={() => onChange(o.v)}>{o.l}</button>
+      ))}
+    </div>
+  );
+}
+
+export function RankBadge({ rank }: { rank: number | undefined }) {
+  const first = rank === 1;
+  return (
+    <span className={`num inline-flex h-5 min-w-[26px] items-center justify-center rounded-sm border px-1 text-[10px] font-bold ${first ? 'border-lime bg-lime text-bg shadow-[0_0_10px_rgba(198,255,61,.35)]' : 'border-lime/40 text-lime/90'}`}>#{rank ?? '–'}</span>
+  );
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+export function fmtDateDMY(t: number): string {
+  const d = new Date(t);
+  return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
+}
+/** «Бектест: 21.05.2026 → 20.11.2026 · 6 міс · IS 70% / OOS 30%» */
+export function backtestLabel(w: { startTime: number; endTime: number; months: number | null }, isSplit: number): string {
+  const per = w.months === null ? 'уся історія' : `${w.months} міс`;
+  const is = Math.round(isSplit * 100);
+  return `Бектест: ${fmtDateDMY(w.startTime)} → ${fmtDateDMY(w.endTime)} · ${per} · IS ${is}% / OOS ${100 - is}%`;
 }
 
 export function fmtPrice(v: number, digits: number): string { return v.toFixed(digits); }

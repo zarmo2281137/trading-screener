@@ -192,6 +192,16 @@ export function generateBars(p: InstrumentProfile, tf: Timeframe, opts: Generate
     bars.push({ time: ts, open: r(open), high: r(hi), low: r(lo), close: r(close), volume: vol });
     price = close;
   }
+  // Якір: останнє закриття ≈ startPrice (±1.5%), однаково для всіх ТФ.
+  // Масштабування множником зберігає всі дохідності та патерни, але тримає ціну на реалістичному рівні.
+  const last = bars[bars.length - 1]?.close;
+  if (last && last > 0) {
+    const target = p.startPrice * (1 + 0.015 * new Rng(`${p.symbol}|anchor`).normal());
+    const k = target / last;
+    const dg = p.digits;
+    const r = (v: number) => Math.round(v * k * 10 ** dg) / 10 ** dg;
+    for (const b of bars) { b.open = r(b.open); b.high = r(b.high); b.low = r(b.low); b.close = r(b.close); }
+  }
   // гарантуємо коректність OHLC після округлення
   for (const b of bars) {
     b.high = Math.max(b.high, b.open, b.close);
