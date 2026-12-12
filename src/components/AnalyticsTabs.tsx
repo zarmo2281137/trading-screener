@@ -6,9 +6,11 @@ import TradeLogTab from './TradeLogTab';
 import CalendarTab from './CalendarTab';
 import RiskExportTab from './RiskExportTab';
 import ScanTab from './ScanTab';
+import DailyTab from './DailyTab';
 import { useStore } from './store';
 
 const TITLES: Record<string, string> = {
+  daily: 'Щоденний аналіз активів',
   research: 'Research & Discovery',
   ranking: 'Рейтинг стратегій',
   trades: 'Попередні угоди',
@@ -33,6 +35,7 @@ export default function SectionPanel() {
         {section === 'calendar' && <CalendarTab />}
         {section === 'risk' && <RiskExportTab />}
         {section === 'scan' && <ScanTab />}
+        {section === 'daily' && <DailyTab />}
       </div>
     </div>
   );

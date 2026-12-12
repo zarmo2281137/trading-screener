@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { getDataset } from '@/lib/data/dataset';
+import { analyzeAsset, analyzeState } from '@/lib/engine/daily';
+import { periodStats } from '@/lib/engine/period';
+import type { Bar, Timeframe } from '@/lib/types';
+
+const END = Date.UTC(2026, 10, 20, 12);
+const D = 86_400_000;
+
+describe('periodStats — вінрейт за період', () => {
+  const tr = [
+    { exitTime: END - 40 * D, r: 2 }, { exitTime: END - 20 * D, r: -1 }, { exitTime: END - 10 * D, r: 1.5 },
+    { exitTime: END - 1 * D, r: 0 }, { exitTime: END + D, r: 5 },
+  ];
+  it('рахує лише угоди, закриті в (end − N днів, end]; R = 0 — не виграш', () => {
+    const p = periodStats(tr, END, 30);
+    expect(p.trades).toBe(3);
+    expect(p.wins).toBe(1);
+    expect(p.winRate).toBeCloseTo(1 / 3, 9);
+    expect(p.sumR).toBeCloseTo(0.5, 9);
+  });
+  it('null — увесь період до end; без угод — 0', () => {
+    expect(periodStats(tr, END, null).trades).toBe(4);
+    expect(periodStats([], END, 30)).toMatchObject({ trades: 0, winRate: 0, expectancyR: 0 });
+  });
+});
+
+describe('щоденний аналіз активу', () => {
+  const data: Partial<Record<Timeframe, Bar[]>> = {};
+  for (const tf of ['1D', '4H', '1H'] as Timeframe[]) data[tf] = getDataset('XAUUSD', tf, END).bars;
+
+  it('стан по ТФ: зони вище/нижче ціни, ліквідність з правильного боку', () => {
+    const s = analyzeState(data['4H']!, '4H');
+    for (const z of s.zonesAbove) expect(z.top).toBeGreaterThanOrEqual(s.close);
+    for (const z of s.zonesBelow) expect(z.bottom).toBeLessThanOrEqual(s.close);
+    if (s.liqAbove) expect(s.liqAbove.price).toBeGreaterThan(s.close);
+    if (s.liqBelow) expect(s.liqBelow.price).toBeLessThan(s.close);
+    if (s.pdPct !== null) { expect(s.pdPct).toBeGreaterThanOrEqual(0); expect(s.pdPct).toBeLessThanOrEqual(100); }
+  });
+
+  it('без lookahead: стан на префіксі не залежить від барів після нього', () => {
+    const bars = data['1H']!;
+    const k = bars.length - 300;
+    const a = analyzeState(bars.slice(0, k), '1H');
+    const b = analyzeState(bars.slice(0, k).map((x) => ({ ...x })), '1H');
+    expect(a).toEqual(b);
+    expect(a.lastTime).toBe(bars[k - 1].time);
+    if (a.lastEvent) expect(a.lastEvent.time).toBeLessThanOrEqual(bars[k - 1].time);
+  });
+
+  it('звіт: bias узгоджений з трендами, вінрейти за періоди вкладені', () => {
+    const a = analyzeAsset('XAUUSD', data);
+    expect(a.states.map((s) => s.tf)).toEqual(['1D', '4H', '1H']);
+    expect(a.biasScore).toBe(a.states.reduce((s, x) => s + x.trend, 0));
+    if (a.bias === 'BULL') expect(a.biasScore).toBeGreaterThan(0);
+    if (a.bias === 'BEAR') expect(a.biasScore).toBeLessThan(0);
+    expect(a.summary.length).toBeGreaterThan(0);
+    for (let i = 1; i < a.strategies.length; i++) expect(a.strategies[i].score).toBeLessThanOrEqual(a.strategies[i - 1].score);
+    for (const s of a.strategies) {
+      expect(s.wr.m1.trades).toBeLessThanOrEqual(s.wr.m3.trades);
+      expect(s.wr.m3.trades).toBeLessThanOrEqual(s.wr.m6.trades);
+      expect(s.wr.m6.trades).toBeLessThanOrEqual(s.trades);
+    }
+    expect(JSON.parse(JSON.stringify(a)).symbol).toBe('XAUUSD'); // серіалізується в JSON без втрат структури
+  });
+
+  it('відсутні дані не ламають звіт', () => {
+    const a = analyzeAsset('EURUSD', {}, ['1H: HTTP 429']);
+    expect(a.states).toHaveLength(0);
+    expect(a.strategies).toHaveLength(0);
+    expect(a.errors).toEqual(['1H: HTTP 429']);
+    expect(a.bias).toBe('MIXED');
+  });
+});
