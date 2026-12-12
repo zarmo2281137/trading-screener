@@ -45,7 +45,7 @@ export interface Settings {
 }
 const DEFAULT_SETTINGS: Settings = { isSplit: 0.7, maxCandidates: 10, swingN: 2, riskPct: 0.3, newsMode: 'IGNORE', newsWindowMin: 30, backtestMonths: 12 };
 
-export type Section = 'chart' | 'research' | 'ranking' | 'trades' | 'calendar' | 'risk' | 'scan';
+export type Section = 'chart' | 'daily' | 'research' | 'ranking' | 'trades' | 'calendar' | 'risk' | 'scan';
 export const BACKTEST_OPTIONS: { v: number | null; l: string }[] = [
   { v: 3, l: '3 міс' }, { v: 6, l: '6 міс' }, { v: 12, l: '12 міс' }, { v: 24, l: '24 міс' }, { v: null, l: 'Уся історія' },
 ];

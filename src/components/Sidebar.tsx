@@ -3,11 +3,12 @@ import React, { useEffect, useState } from 'react';
 import { INSTRUMENTS, getInstrument } from '@/lib/instruments';
 import { fetchReal } from '@/lib/data/realData';
 import { effectiveStyles, Section, useProgress, useStore } from './store';
-import { IconCal, IconChart, IconChevron, IconFlask, IconList, IconPlay, IconRank, IconShield } from './Icons';
+import { IconCal, IconChart, IconChevron, IconFlask, IconList, IconPlay, IconRank, IconShield, IconSun } from './Icons';
 import { fmtPct } from './ui';
 
 const NAV: { id: Section; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'chart', label: 'Графік', icon: IconChart },
+  { id: 'daily', label: 'Аналіз дня', icon: IconSun },
   { id: 'research', label: 'Research & Discovery', icon: IconFlask },
   { id: 'ranking', label: 'Рейтинг стратегій', icon: IconRank },
   { id: 'trades', label: 'Попередні угоди', icon: IconList },

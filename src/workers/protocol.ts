@@ -1,9 +1,11 @@
-import type { Bar, DetectorResult, InstrumentProfile, NewsEvent, PipelineProgress, PipelineResult, PipelineSettings } from '@/lib/types';
+import type { Bar, DetectorResult, InstrumentProfile, NewsEvent, PipelineProgress, PipelineResult, PipelineSettings, Timeframe } from '@/lib/types';
+import type { AssetDaily } from '@/lib/engine/daily';
 
 export type WorkerResponse =
   | { type: 'progress'; id: number; progress: PipelineProgress }
   | { type: 'result'; id: number; result: PipelineResult }
   | { type: 'detect'; id: number; det: DetectorResult }
+  | { type: 'daily'; id: number; asset: AssetDaily }
   | { type: 'error'; id: number; message: string };
 
 /**
@@ -24,7 +26,7 @@ export class PipelineClient {
       if (!h) return;
       if (m.type === 'progress') h.onProgress?.(m.progress);
       else if (m.type === 'error') { this.handlers.delete(m.id); h.reject(new Error(m.message)); }
-      else { this.handlers.delete(m.id); h.resolve(m.type === 'result' ? m.result : m.det); }
+      else { this.handlers.delete(m.id); h.resolve(m.type === 'result' ? m.result : m.type === 'daily' ? m.asset : m.det); }
     };
   }
 
@@ -41,6 +43,15 @@ export class PipelineClient {
     return new Promise((resolve, reject) => {
       this.handlers.set(id, { resolve: resolve as (v: unknown) => void, reject });
       this.worker.postMessage({ type: 'detect', id, bars, swingN });
+    });
+  }
+
+  /** Щоденний аналіз одного активу (той самий код, що й у GitHub Action) */
+  daily(symbol: string, data: Partial<Record<Timeframe, Bar[]>>, errors: string[] = []): Promise<AssetDaily> {
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      this.handlers.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      this.worker.postMessage({ type: 'daily', id, symbol, data, errors });
     });
   }
 
