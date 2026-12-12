@@ -10,6 +10,14 @@ import TradeCard from './TradeCard';
 import TradeFilterControl from './TradeFilter';
 import { IMPACT_COLOR } from './ui';
 import { fmtDateTime } from '@/lib/time';
+import { TF_MS } from '@/lib/instruments';
+import {
+  DRAW_COLORS, DrawHit, DrawPoint, DrawTool, Drawing, TOOL_NAMES, drawDrawings, hitTestDrawings, loadDrawings, logicalToTime,
+  newDrawingId, saveDrawings, snapPrice, timeToLogical,
+} from '@/lib/drawings';
+import PineExportModal from './PineExportModal';
+
+const TOOL_ICON: Record<DrawTool, string> = { cursor: '↖', trend: '╱', hline: '—', rect: '▭', fib: 'Fib' };
 
 export default function ChartPanel() {
   const st = useStore();
@@ -28,6 +36,21 @@ export default function ChartPanel() {
   const [ready, setReady] = useState(false);
   const [hoverNews, setHoverNews] = useState<{ ev: NewsEvent; x: number; y: number } | null>(null);
   const hoverId = useRef<string | null>(null);
+
+  // ---- ручні побудови ----
+  const [tool, setTool] = useState<DrawTool>('cursor');
+  const [magnet, setMagnet] = useState(true);
+  const [drawings, setDrawings] = useState<Drawing[]>([]);
+  const [selDraw, setSelDraw] = useState<string | null>(null);
+  const [pineOpen, setPineOpen] = useState(false);
+  const drawRef = useRef<{ list: Drawing[]; sel: string | null; preview: Drawing | null }>({ list: [], sel: null, preview: null });
+  drawRef.current.list = drawings; drawRef.current.sel = selDraw;
+  const pendingRef = useRef<{ d: Drawing; sx: number; sy: number } | null>(null);
+  const dragRef = useRef<{ hit: DrawHit; start: DrawPoint; startL: number; orig: Drawing; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const scrollOn = useRef(true);
+  const drawKey = data ? `${data.symbol}|${data.tf}` : '';
+  const loadedKey = useRef('');
 
   // ---- створення графіка (лише клієнт) ----
   useEffect(() => {
@@ -83,6 +106,12 @@ export default function ChartPanel() {
         const ctx = cv.getContext('2d')!;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         drawOverlay(ctx, m, v);
+        const dr = drawRef.current;
+        const list = dr.preview ? [...dr.list, dr.preview] : dr.list;
+        if (list.length) {
+          const step = TF_MS[stRef.current.data?.tf ?? '15M'];
+          drawDrawings(ctx, list, v, (t) => timeToLogical(m.bars, t, step), { selectedId: dr.sel, digits: m.digits });
+        }
       };
       raf = requestAnimationFrame(loop);
     })();
@@ -92,6 +121,58 @@ export default function ChartPanel() {
       chart?.remove();
       chartRef.current = null; seriesRef.current = null; volRef.current = null;
     };
+  }, []);
+
+  // ---- побудови: завантаження / збереження по інструменту й ТФ ----
+  useEffect(() => {
+    if (!drawKey || !data) return;
+    loadedKey.current = drawKey;
+    setDrawings(loadDrawings(data.symbol, data.tf));
+    setSelDraw(null);
+    pendingRef.current = null; drawRef.current.preview = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawKey]);
+  useEffect(() => {
+    if (!data || loadedKey.current !== drawKey) return;
+    saveDrawings(data.symbol, data.tf, drawings);
+    dirtyRef.current++;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawings]);
+  useEffect(() => { dirtyRef.current++; }, [selDraw]);
+
+  const setChartScroll = (on: boolean) => {
+    const chart = chartRef.current;
+    if (!chart || scrollOn.current === on) return;
+    scrollOn.current = on;
+    chart.applyOptions({ handleScroll: { mouseWheel: true, pressedMouseMove: on, horzTouchDrag: on, vertTouchDrag: on } });
+  };
+  useEffect(() => {
+    setChartScroll(tool === 'cursor');
+    if (tool === 'cursor') { pendingRef.current = null; drawRef.current.preview = null; dirtyRef.current++; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool, ready]);
+
+  const removeSelected = () => {
+    if (!selDraw) return;
+    setDrawings((l) => l.filter((d) => d.id !== selDraw));
+    setSelDraw(null);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tg = e.target as HTMLElement | null;
+      if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && drawRef.current.sel) {
+        e.preventDefault();
+        const id = drawRef.current.sel;
+        setDrawings((l) => l.filter((d) => d.id !== id));
+        setSelDraw(null);
+      } else if (e.key === 'Escape') {
+        pendingRef.current = null; drawRef.current.preview = null;
+        setTool('cursor'); setSelDraw(null); dirtyRef.current++;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   // ---- дані ----
@@ -166,7 +247,65 @@ export default function ChartPanel() {
     return m && chart && series && w ? makeView(chart, series, w, m) : null;
   };
 
+  const step = () => TF_MS[stRef.current.data?.tf ?? '15M'];
+  const toL = (t: number) => timeToLogical(modelRef.current?.bars ?? [], t, step());
+  /** Точка під курсором (час + ціна), з магнітом до OHLC. */
+  const pointAt = (x: number, y: number): { pt: DrawPoint; l: number } | null => {
+    const chart = chartRef.current, series = seriesRef.current, m = modelRef.current;
+    if (!chart || !series || !m) return null;
+    const l = chart.timeScale().coordinateToLogical(x) as number | null;
+    const pr = series.coordinateToPrice(y) as number | null;
+    if (l === null || pr === null) return null;
+    const price = magnet ? snapPrice(m.bars[Math.round(l)], pr, (q) => series.priceToCoordinate(q) as number | null, y) : pr;
+    return { pt: { time: logicalToTime(m.bars, magnet ? Math.round(l) : l, step()), price }, l };
+  };
+  const finishPending = () => {
+    const pd = pendingRef.current;
+    if (!pd) return;
+    pendingRef.current = null; drawRef.current.preview = null;
+    setDrawings((l) => [...l, pd.d]);
+    setSelDraw(pd.d.id);
+    setTool('cursor');
+    suppressClick.current = true;
+  };
+  const drawView = () => curView();
+
+  const onMouseDown = (e: React.MouseEvent) => {
+    const p = pos(e);
+    downRef.current = p;
+    if (e.button !== 0) return;
+    if (tool !== 'cursor') {
+      const a = pointAt(p.x, p.y);
+      if (!a) return;
+      suppressClick.current = true;
+      if (pendingRef.current) { pendingRef.current.d.p2 = a.pt; finishPending(); return; }
+      const kind = tool;
+      const d: Drawing = { id: newDrawingId(), kind, p1: a.pt, p2: { ...a.pt }, color: DRAW_COLORS[kind] };
+      pendingRef.current = { d, sx: p.x, sy: p.y };
+      if (kind === 'hline') { finishPending(); return; }
+      drawRef.current.preview = d; dirtyRef.current++;
+      return;
+    }
+    const v = drawView();
+    if (!v) return;
+    const hit = hitTestDrawings(drawRef.current.list, v, toL, p.x, p.y, drawRef.current.sel);
+    if (hit) {
+      const a = pointAt(p.x, p.y);
+      const orig = drawRef.current.list.find((d) => d.id === hit.id)!;
+      setSelDraw(hit.id);
+      suppressClick.current = true;
+      if (a) dragRef.current = { hit, start: a.pt, startL: a.l, orig: { ...orig, p1: { ...orig.p1 }, p2: { ...orig.p2 } }, moved: false };
+    }
+  };
+  const onMouseUp = (e: React.MouseEvent) => {
+    const p = pos(e), pd = pendingRef.current;
+    if (pd && Math.hypot(p.x - pd.sx, p.y - pd.sy) > 6) finishPending();
+    dragRef.current = null;
+  };
+
   const onClick = (e: React.MouseEvent) => {
+    if (suppressClick.current) { suppressClick.current = false; return; }
+    if (selDraw) setSelDraw(null);
     const d = downRef.current; const p = pos(e);
     if (d && Math.hypot(d.x - p.x, d.y - p.y) > 4) return;
     const m = modelRef.current, v = curView();
@@ -181,6 +320,34 @@ export default function ChartPanel() {
     const m = modelRef.current, v = curView();
     if (!m || !v) return;
     const p = pos(e);
+    const pd = pendingRef.current;
+    if (pd) {
+      const a = pointAt(p.x, p.y);
+      if (a) { pd.d.p2 = a.pt; drawRef.current.preview = { ...pd.d }; dirtyRef.current++; }
+      return;
+    }
+    const dg = dragRef.current;
+    if (dg && (e.buttons & 1)) {
+      const a = pointAt(p.x, p.y);
+      if (!a) return;
+      const o = dg.orig;
+      let nd: Drawing;
+      if (dg.hit.part === 'p1') nd = { ...o, p1: a.pt, p2: o.kind === 'hline' ? a.pt : o.p2 };
+      else if (dg.hit.part === 'p2') nd = { ...o, p2: a.pt };
+      else {
+        const dl = a.l - dg.startL, dp = a.pt.price - dg.start.price, s = step();
+        const sh = (q: DrawPoint): DrawPoint => ({ time: logicalToTime(m.bars, timeToLogical(m.bars, q.time, s) + dl, s), price: q.price + dp });
+        nd = { ...o, p1: sh(o.p1), p2: sh(o.p2) };
+      }
+      dg.moved = true;
+      setDrawings((l) => l.map((d) => (d.id === nd.id ? nd : d)));
+      return;
+    }
+    if (tool === 'cursor') {
+      const over = hitTestDrawings(drawRef.current.list, v, toL, p.x, p.y, drawRef.current.sel);
+      setChartScroll(!over);
+      if (wrapRef.current) wrapRef.current.style.cursor = over ? (over.part === 'body' ? 'move' : 'grab') : '';
+    } else if (wrapRef.current) wrapRef.current.style.cursor = 'crosshair';
     const ev = hitTestNews(m, v, p.x, p.y);
     const id = ev?.id ?? null;
     if (id !== hoverId.current) {
@@ -197,6 +364,21 @@ export default function ChartPanel() {
         <span className="text-[13px] font-bold tracking-wide">{data?.symbol ?? '…'}</span>
         <span className="num text-lime">{data?.tf}</span>
         <span ref={ohlcRef} className="num hidden text-[10px] text-mute xl:inline" />
+        <div className="seg" role="toolbar" aria-label="Інструменти малювання">
+          {(Object.keys(TOOL_ICON) as DrawTool[]).map((t) => (
+            <button key={t} aria-pressed={tool === t} title={`${TOOL_NAMES[t]}${t === 'cursor' ? '' : ' (Esc — скасувати)'}`} onClick={() => setTool(t)}>{TOOL_ICON[t]}</button>
+          ))}
+        </div>
+        <div className="seg">
+          <button aria-pressed={magnet} title="Магніт: прилипання до O/H/L/C свічки" onClick={() => setMagnet((x) => !x)}>Магніт</button>
+        </div>
+        <button className="btn" disabled={!selDraw} onClick={removeSelected} title="Видалити вибрану побудову (Delete)">✕</button>
+        <button
+          className="btn" disabled={!drawings.length}
+          onClick={() => { if (window.confirm(`Видалити всі побудови (${drawings.length}) для ${data?.symbol} ${data?.tf}?`)) { setDrawings([]); setSelDraw(null); } }}
+          title="Видалити всі побудови на цьому інструменті й ТФ"
+        >Очистити</button>
+        <button className="btn" disabled={!data} onClick={() => setPineOpen(true)} title="Експорт сигналів, зон, рівнів, угод і побудов у Pine Script для TradingView">→ TradingView</button>
         <div className="ml-auto flex items-center gap-2">
           <TradeFilterControl />
           <button className="btn" disabled={!win} onClick={() => showWindow(true)} title="Показати весь період бектесту">Показати все вікно</button>
@@ -206,7 +388,8 @@ export default function ChartPanel() {
         <div
           ref={wrapRef}
           className="absolute inset-0"
-          onMouseDown={(e) => { downRef.current = pos(e); }}
+          onMouseDown={onMouseDown}
+          onMouseUp={onMouseUp}
           onClick={onClick}
           onMouseMove={onMove}
           onMouseLeave={() => { hoverId.current = null; setHoverNews(null); }}
@@ -222,6 +405,7 @@ export default function ChartPanel() {
             ))}
           </div>
         )}
+        {pineOpen && <PineExportModal drawings={drawings} onClose={() => setPineOpen(false)} />}
         {st.loading && <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/70 text-mute">Генерація даних…</div>}
         {selCard && data && <TradeCard trade={selCard} strategy={selected} profile={data.profile} onClose={() => st.selectTrade(null)} />}
         {hoverNews && (
