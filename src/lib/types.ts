@@ -173,13 +173,14 @@ export type NewsMode = 'IGNORE' | 'BLOCK';
  * Концепція (родина) стратегії. SMC — правила структури/зон (trigger + entry).
  * Решта — класичні індикаторні та price-action підходи (див. engine/classic.ts).
  */
-export type Concept = 'SMC' | 'TREND' | 'BREAKOUT' | 'MEANREV' | 'PRICE_ACTION';
+export type Concept = 'SMC' | 'TREND' | 'BREAKOUT' | 'MEANREV' | 'PRICE_ACTION' | 'AMT';
 
 export type ClassicKind =
   | 'EMA_CROSS' | 'MACD' | 'SUPERTREND' | 'ICHIMOKU'
   | 'DONCHIAN' | 'BB_SQUEEZE' | 'ORB'
   | 'RSI2' | 'RSI_REV' | 'BB_REVERT'
-  | 'PIN_BAR' | 'ENGULFING' | 'INSIDE_BAR';
+  | 'PIN_BAR' | 'ENGULFING' | 'INSIDE_BAR'
+  | 'AMT_VA_RETURN' | 'AMT_VA_ACCEPT' | 'AMT_FAILED_AUCTION';
 
 /** Параметри класичної (не-SMC) стратегії. Вхід — ринковий на відкритті бару t+1 після сигналу на закритті t. */
 export interface ClassicSetup {

@@ -1,5 +1,5 @@
 import type { Bar, ClassicKind, ClassicSetup, Concept, DetectorResult, StrategyParams, TradeStyle } from '../types';
-import { bollinger, ema, highest, ichimoku, lowest, macdLine, rsi, sma, supertrend } from './indicators';
+import { bollinger, ema, highest, ichimoku, lowest, macdLine, priorDayProfile, rsi, sma, supertrend } from './indicators';
 
 /**
  * Класичні (не-SMC) стратегії: тренд, пробій, повернення до середнього, price action.
@@ -95,6 +95,21 @@ export const CLASSIC_INFO: Record<ClassicKind, ClassicInfo> = {
     concept: 'PRICE_ACTION', title: 'Поглинання', label: (a) => `Engulfing @ ${a}-bar extreme`, variants: [[10, 0]], styles: BOTH, slAtr: 1, structuralSl: true,
     rules: 'Бичаче поглинання (тіло перекриває тіло попередньої ведмежої свічки) біля мінімуму 10 барів; ведмеже — дзеркально. SL за екстремумом пари свічок.',
   },
+  AMT_VA_RETURN: {
+    concept: 'AMT', title: 'Повернення у value (правило 80%)', label: (a) => `AMT: повернення у Value Area (${a} закр.)`, variants: [[1, 0], [2, 0]], styles: BOTH, slAtr: 1,
+    structuralSl: true, needsSessions: true,
+    rules: 'День відкрився поза Value Area попереднього дня, потім 1–2 закриття поспіль усередині неї — ринок «прийняв» старе value: вхід у бік протилежної межі. SL за екстремумом дня. Вихід за сигналом — закриття за протилежною межею VA.',
+  },
+  AMT_VA_ACCEPT: {
+    concept: 'AMT', title: 'Прийняття за межами value', label: (a) => `AMT: прийняття поза VA (${a} закр.)`, variants: [[2, 0], [3, 0]], styles: BOTH, slAtr: 1.5,
+    needsSessions: true,
+    rules: 'День відкрився всередині Value Area попереднього дня, потім 2–3 закриття поспіль за її межею — баланс зламано, ринок шукає нове value (ініціативна активність): вхід у бік виходу. Вихід за сигналом — повернення всередину VA.',
+  },
+  AMT_FAILED_AUCTION: {
+    concept: 'AMT', title: 'Невдалий аукціон', label: (_a, b) => `AMT: failed auction за ${b ? 'VAH/VAL' : 'PDH/PDL'}`, variants: [[0, 0], [0, 1]], styles: BOTH, slAtr: 1,
+    structuralSl: true, needsSessions: true,
+    rules: 'Ціна виходить за максимум/мінімум (або VAH/VAL) попереднього дня, але свічка закривається назад усередині Value Area — продовження аукціону не знайшло учасників: вхід назад. SL за екстремумом свічки. Вихід за сигналом — дотик POC.',
+  },
   INSIDE_BAR: {
     concept: 'PRICE_ACTION', title: 'Inside bar пробій', label: () => 'Inside bar breakout', variants: [[0, 0]], styles: BOTH, slAtr: 1, structuralSl: true,
     rules: 'Свічка всередині попередньої («материнської»); вхід, коли наступна закривається за межею материнської. SL за протилежною межею материнської свічки.',
@@ -127,9 +142,14 @@ export const CONCEPT_INFO: Record<Concept, { title: string; short: string; idea:
     idea: 'Свічкові патерни відмови та стиснення (пін-бар, поглинання, inside bar) біля локальних екстремумів.',
     when: 'Біля значущих рівнів; без контексту патерни часто випадкові.',
   },
+  AMT: {
+    title: 'Auction Market Theory', short: 'AMT',
+    idea: 'Ринок — аукціон, що шукає справедливу ціну. Профіль попереднього дня (POC — ціна, де ринок провів найбільше часу; Value Area — 70% часу) показує прийняте value; вихід за нього або прийнятий (дисбаланс, тренд), або відхилений (повернення в баланс).',
+    when: 'Внутрішньоденно на 5M–1H; профіль будується за часом на ціні (TPO), тож працює і без обсягу.',
+  },
 };
 
-export const CONCEPT_ORDER: Concept[] = ['SMC', 'TREND', 'BREAKOUT', 'MEANREV', 'PRICE_ACTION'];
+export const CONCEPT_ORDER: Concept[] = ['SMC', 'TREND', 'BREAKOUT', 'MEANREV', 'PRICE_ACTION', 'AMT'];
 
 export const conceptOf = (p: Pick<StrategyParams, 'concept'>): Concept => p.concept ?? 'SMC';
 
@@ -303,6 +323,50 @@ export function computeSignals(bars: Bar[], det: DetectorResult, c: Pick<Classic
       }
       break;
     }
+    case 'AMT_VA_RETURN':
+    case 'AMT_VA_ACCEPT':
+    case 'AMT_FAILED_AUCTION': {
+      const pr = priorDayProfile(bars, det.dayIndex);
+      let day = -1, openSide = 0, streak = 0, done = false, dHi = -Infinity, dLo = Infinity;
+      for (let t = 0; t < n; t++) {
+        const H = pr.vah[t], L = pr.val[t], P = pr.poc[t];
+        if (Number.isNaN(H)) continue;
+        const x = bars[t];
+        if (pr.dayStart[t] !== day) {
+          day = pr.dayStart[t]; streak = 0; done = false; dHi = -Infinity; dLo = Infinity;
+          const o = bars[day].open;
+          openSide = o > H ? 1 : o < L ? -1 : 0;
+        }
+        dHi = Math.max(dHi, x.high); dLo = Math.min(dLo, x.low);
+        const cl = close[t];
+        const inside = cl <= H && cl >= L;
+        if (c.kind === 'AMT_VA_RETURN') {
+          if (cl > H) exitLong[t] = 1;
+          if (cl < L) exitShort[t] = 1;
+          if (done || openSide === 0) continue;
+          streak = inside ? streak + 1 : 0;
+          if (streak >= a) {
+            done = true;
+            if (openSide === 1) { sig[t] = -1; slShort[t] = dHi + 0.1 * atr[t]; } else { sig[t] = 1; slLong[t] = dLo - 0.1 * atr[t]; }
+          }
+        } else if (c.kind === 'AMT_VA_ACCEPT') {
+          if (cl <= H) exitLong[t] = 1;
+          if (cl >= L) exitShort[t] = 1;
+          if (done || openSide !== 0) continue;
+          const side = cl > H ? 1 : cl < L ? -1 : 0;
+          streak = side !== 0 && (streak === 0 || Math.sign(streak) === side) ? streak + side : side;
+          if (Math.abs(streak) >= a) { done = true; sig[t] = Math.sign(streak); }
+        } else {
+          if (cl >= P) exitLong[t] = 1;
+          if (cl <= P) exitShort[t] = 1;
+          if (done) continue;
+          const up = b ? H : pr.pdh[t], dn = b ? L : pr.pdl[t];
+          if (x.high > up && inside) { done = true; sig[t] = -1; slShort[t] = x.high + 0.1 * atr[t]; }
+          else if (x.low < dn && inside) { done = true; sig[t] = 1; slLong[t] = x.low - 0.1 * atr[t]; }
+        }
+      }
+      break;
+    }
     case 'INSIDE_BAR': {
       hasExit = false;
       for (let t = 2; t < n; t++) {
@@ -327,7 +391,7 @@ export function classicName(p: StrategyParams): string {
 }
 
 /** Лінії індикаторів класичної стратегії для графіка (ті самі, що бачить рушій). Осцилятори (RSI, MACD) не малюються на ціні. */
-export function indicatorLines(bars: Bar[], c: ClassicSetup): { name: string; color: string; values: Float64Array; dashed?: boolean }[] {
+export function indicatorLines(bars: Bar[], c: ClassicSetup, day?: ArrayLike<number>): { name: string; color: string; values: Float64Array; dashed?: boolean }[] {
   const close = bars.map((b) => b.close);
   const out: { name: string; color: string; values: Float64Array; dashed?: boolean }[] = [];
   switch (c.kind) {
@@ -349,6 +413,15 @@ export function indicatorLines(bars: Bar[], c: ClassicSetup): { name: string; co
     case 'BB_SQUEEZE': case 'BB_REVERT': {
       const bb = bollinger(close, c.a, c.b);
       out.push({ name: 'BB ↑', color: '#A78BFA', values: bb.upper }, { name: `SMA ${c.a}`, color: '#A78BFA88', values: bb.mid, dashed: true }, { name: 'BB ↓', color: '#A78BFA', values: bb.lower });
+      break;
+    }
+    case 'AMT_VA_RETURN': case 'AMT_VA_ACCEPT': case 'AMT_FAILED_AUCTION': {
+      // рівні профілю — лише для ТФ ≤ 1H (там, де стратегія працює)
+      const step = bars.length > 1 ? bars[1].time - bars[0].time : 0;
+      if (step > 0 && step <= 3_600_000 && day) {
+        const pr = priorDayProfile(bars, day);
+        out.push({ name: 'VAH', color: '#2DD4BF', values: pr.vah }, { name: 'POC', color: '#F59E0B', values: pr.poc, dashed: true }, { name: 'VAL', color: '#2DD4BF', values: pr.val });
+      }
       break;
     }
     case 'RSI2': out.push({ name: 'SMA 200', color: '#F59E0B', values: sma(close, 200) }, { name: 'SMA 5', color: '#38BDF8', values: sma(close, 5) }); break;
