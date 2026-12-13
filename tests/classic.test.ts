@@ -5,7 +5,7 @@ import { computeHtfBias } from '@/lib/engine/htf';
 import { runBacktest, BacktestContext } from '@/lib/engine/backtest';
 import { defaultParams, runPipeline } from '@/lib/engine/discovery';
 import { CLASSIC_INFO, computeSignals, conceptOf } from '@/lib/engine/classic';
-import { ema, rsi, sma } from '@/lib/engine/indicators';
+import { ema, priorDayProfile, rsi, sma } from '@/lib/engine/indicators';
 import { getInstrument, TF_MS } from '@/lib/instruments';
 import type { ClassicKind, ClassicSetup, StrategyParams, Timeframe } from '@/lib/types';
 
@@ -22,6 +22,30 @@ describe('індикатори', () => {
     const r = rsi(x, 3);
     expect(r[3]).toBe(100); // лише зростання
     expect(Number.isNaN(r[2])).toBe(true);
+  });
+});
+
+describe('профіль ринку (AMT)', () => {
+  it('VAL ≤ POC ≤ VAH у межах діапазону попереднього дня; рівні сталі протягом дня', () => {
+    const { bars } = getDataset('EURUSD', '15M', END, 3000);
+    const det = detectSMC(bars);
+    const pr = priorDayProfile(bars, det.dayIndex);
+    let checked = 0;
+    for (let t = 1; t < bars.length; t++) {
+      if (Number.isNaN(pr.vah[t])) continue;
+      expect(pr.val[t]).toBeLessThanOrEqual(pr.poc[t]);
+      expect(pr.poc[t]).toBeLessThanOrEqual(pr.vah[t]);
+      expect(pr.pdl[t]).toBeLessThanOrEqual(pr.val[t] + 1e-12);
+      expect(pr.vah[t]).toBeLessThanOrEqual(pr.pdh[t] + 1e-12);
+      if (pr.dayStart[t] === pr.dayStart[t - 1]) expect(pr.vah[t]).toBe(pr.vah[t - 1]);
+      // попередній день повністю до початку поточного
+      const ds = pr.dayStart[t];
+      let hi = -Infinity;
+      for (let k = ds - 1; k >= 0 && det.dayIndex[k] === det.dayIndex[ds - 1]; k--) hi = Math.max(hi, bars[k].high);
+      expect(pr.pdh[t]).toBe(hi);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(2000);
   });
 });
 
@@ -66,6 +90,8 @@ describe('класичний бектест', () => {
     ['NQ100', '4H', { style: 'Swing', trailAtr: 3 }, { kind: 'BB_REVERT', a: 20, b: 2, ema200: false, slAtr: 2, exit: 'SIGNAL' }],
     ['GBPUSD', '15M', { style: 'Intraday', killzones: 'ANY', rr: 2 }, { kind: 'ORB', a: 30, b: 0, ema200: false, slAtr: 1, exit: 'RR' }],
     ['USDJPY', '1H', { style: 'Swing', rr: 2 }, { kind: 'PIN_BAR', a: 20, b: 0.66, ema200: false, slAtr: 1, exit: 'RR' }],
+    ['EURUSD', '1H', { style: 'Swing' }, { kind: 'AMT_VA_RETURN', a: 1, b: 0, ema200: false, slAtr: 1, exit: 'SIGNAL' }],
+    ['XAUUSD', '1H', { style: 'Swing', rr: 2 }, { kind: 'AMT_FAILED_AUCTION', a: 0, b: 1, ema200: false, slAtr: 1, exit: 'RR' }],
   ];
   for (const [sym, tf, over, classic] of cases) {
     const mk = (bs: ReturnType<typeof getDataset>['bars'], news: ReturnType<typeof getDataset>['news']): BacktestContext => {

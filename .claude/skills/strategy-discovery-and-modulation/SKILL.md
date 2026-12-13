@@ -24,6 +24,8 @@ Research НЕ впливає на вибір параметрів — це га�
 Класичні стратегії (`engine/classic.ts`, `concept` ≠ SMC): kind × книжкові варіанти довжин (`CLASSIC_INFO.variants`) ×
 EMA200 так/ні × HTF Bias так/ні × (Intraday) сесії ANY / LO+NY AM × вихід (2R/3R або SIGNAL; для mean reversion 1R/1.5R або SIGNAL;
 для price action / ORB 1.5/2/3R зі структурним SL). Вхід ринковий на відкритті t+1. `settings.concepts` обмежує пошук.
+AMT (`AMT_*`): профіль попереднього дня (`indicators.priorDayProfile`, TPO), лише ТФ ≤ 1H; виходи SIGNAL / 1.5R / 2R.
+Перевірка «наперед» поза застосунком: `scripts/robust-search.ts` (3 сховані 6-міс. періоди, нуль = середнє всіх правил).
 Відсікання: IS-угод ≥ 70% від мінімуму (Intraday 30, Swing 15), PF ≥ 0.9, E > −0.05R.
 Різноманітність: ≤ 2 кандидати на сімейство (`style+trigger+entry`; для класики `style+kind`); ліміт модуляції окремо на концепцію:
 SMC — `maxCandidates`, кожна інша — `max(2, ceil(maxCandidates/2))`.

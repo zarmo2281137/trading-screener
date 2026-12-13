@@ -113,6 +113,7 @@ const CONCEPT_COLOR: Record<string, string> = {
   BREAKOUT: 'border-amber-400/60 text-amber-300',
   MEANREV: 'border-violet-400/60 text-violet-300',
   PRICE_ACTION: 'border-rose-400/60 text-rose-300',
+  AMT: 'border-teal-400/60 text-teal-300',
 };
 /** Бейдж концепції стратегії (SMC / Тренд / Пробій / Mean rev. / Price action) */
 export function ConceptBadge({ concept, label }: { concept: string; label: string }) {

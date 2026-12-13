@@ -68,7 +68,7 @@ export function strategyId(symbol: string, tf: Timeframe, p: StrategyParams): st
   return `${symbol}-${tf}-${hashString(JSON.stringify(p)).toString(36)}`;
 }
 
-function* candidateGrid(style: TradeStyle, base: StrategyParams): Generator<StrategyParams> {
+export function* candidateGrid(style: TradeStyle, base: StrategyParams): Generator<StrategyParams> {
   const triggers: StrategyParams['trigger'][] = ['MSS', 'BOS', 'CHoCH'];
   const entries: StrategyParams['entry'][] = ['FVG', 'OB', 'BREAKER', 'OTE'];
   const kzs: (Session[] | 'ANY')[] = style === 'Intraday' ? [['LONDON'], ['NY_AM'], ['LONDON', 'NY_AM'], 'ANY'] : ['ANY'];
@@ -89,13 +89,15 @@ function* candidateGrid(style: TradeStyle, base: StrategyParams): Generator<Stra
  * Варіанти довжин — загальновживані «книжкові» значення (CLASSIC_INFO.variants), не підібрані під дані.
  * Перебираються лише фільтри (EMA200, HTF Bias, сесії) та спосіб виходу — як і для SMC.
  */
-function* classicGrid(style: TradeStyle, base: StrategyParams, sessions: boolean, concepts: Set<Concept>): Generator<StrategyParams> {
+export function* classicGrid(style: TradeStyle, base: StrategyParams, sessions: boolean, concepts: Set<Concept>): Generator<StrategyParams> {
   const kzs: (Session[] | 'ANY')[] = style === 'Intraday' && sessions ? ['ANY', ['LONDON', 'NY_AM']] : ['ANY'];
   for (const kind of Object.keys(CLASSIC_INFO) as ClassicKind[]) {
     const info = CLASSIC_INFO[kind];
     if (!concepts.has(info.concept) || !info.styles.includes(style)) continue;
     if (info.needsSessions && !sessions) continue;
-    const exits: { exit: 'RR' | 'SIGNAL'; rr: number }[] = info.structuralSl
+    const exits: { exit: 'RR' | 'SIGNAL'; rr: number }[] = info.concept === 'AMT'
+      ? [{ exit: 'SIGNAL', rr: 2 }, { exit: 'RR', rr: 1.5 }, { exit: 'RR', rr: 2 }]
+      : info.structuralSl
       ? [{ exit: 'RR', rr: 1.5 }, { exit: 'RR', rr: 2 }, { exit: 'RR', rr: 3 }]
       : info.concept === 'MEANREV'
         ? [{ exit: 'SIGNAL', rr: 2 }, { exit: 'RR', rr: 1 }, { exit: 'RR', rr: 1.5 }]
