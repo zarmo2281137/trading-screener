@@ -93,7 +93,12 @@ export default function DailyTab() {
       try { const raw = localStorage.getItem(LOCAL_KEY); if (raw) local = JSON.parse(raw) as DailyReport; } catch { /* ignore */ }
       const best = [server, local].filter((r): r is DailyReport => !!r && r.version === 1 && Array.isArray(r.assets) && r.assets.some((a) => a.states.length > 0)).sort((a, b) => b.generatedAt - a.generatedAt)[0] ?? null;
       if (!alive) return;
-      setReport(best);
+      // звіти до фільтра «понад рік» не мають r12 — їхні стратегії не перевірені, тож не показуємо їх
+      setReport(best && { ...best, assets: best.assets.map((x) => (x.hiddenStrategies !== undefined ? x : {
+        ...x, strategies: x.strategies.filter((st) => st.r12 !== undefined),
+        hiddenStrategies: x.strategies.filter((st) => st.r12 === undefined).length,
+        summary: x.summary.filter((l) => !l.startsWith('Найкраща стратегія')),
+      })) });
       if (!best) setLoadErr('Щоденний звіт ще не згенеровано (GitHub Action ще не запускався). Можна порахувати зараз у браузері.');
     })();
     return () => { alive = false; };
@@ -152,7 +157,7 @@ export default function DailyTab() {
           <thead><tr>
             <th className="th">Інструмент</th><th className="th text-right">Ціна</th><th className="th text-right" title="Від закриття попереднього дня">Зміна</th><th className="th">Bias</th><th className="th" title="Основний сценарій: найближча ціль і рівень скасування">Сценарій</th>
             <th className="th">1D</th><th className="th">4H</th><th className="th">1H</th><th className="th text-right" title="High / Low попереднього дня">PDH / PDL</th>
-            <th className="th">Найкраща стратегія</th><th className="th text-right">WR 12м</th><th className="th text-right">WR 1м</th><th className="th text-right">WR 3м</th>
+            <th className="th">Найкраща стратегія</th><th className="th text-right" title="Win rate за все вікно бектесту">WR</th><th className="th text-right">WR 1м</th><th className="th text-right">WR 3м</th>
           </tr></thead>
           <tbody>
             {report?.assets.map((a) => {
@@ -171,7 +176,7 @@ export default function DailyTab() {
                     <td className={`td max-w-[240px] truncate num ${ol.scenarios[0]?.dir === 1 ? 'text-bull' : ol.scenarios[0]?.dir === -1 ? 'text-bear' : 'text-mute'}`} title={ol.headline}>{ol.headline}</td>
                     <td className="td">{tr('1D')}</td><td className="td">{tr('4H')}</td><td className="td">{tr('1H')}</td>
                     <td className="td num text-right">{a.pdh != null && a.pdl != null ? `${a.pdh.toFixed(d)} / ${a.pdl.toFixed(d)}` : '—'}</td>
-                    <td className="td max-w-[280px] truncate" title={best?.name}>{best ? <><span className="text-mute">{best.tf}</span> {best.name}</> : <span className="text-mute">не знайдено</span>}</td>
+                    <td className="td max-w-[280px] truncate" title={best?.name}>{best ? <><span className="text-mute">{best.tf}</span> {best.name}</> : <span className="text-mute" title="Жодна стратегія не була стабільно прибутковою понад рік після витрат">{a.hiddenStrategies ? 'немає прибуткових ≥ 1 року' : 'не знайдено'}</span>}</td>
                     <td className="td num text-right">{best ? pct(best.winRate) : '—'}</td>
                     <td className="td num text-right">{best ? <WrCell p={best.wr.m1} /> : '—'}</td>
                     <td className="td num text-right">{best ? <WrCell p={best.wr.m3} /> : '—'}</td>
@@ -218,13 +223,14 @@ export default function DailyTab() {
                       {a.strategies.length > 0 && (
                         <table className="mt-2 w-full border-collapse">
                           <thead><tr>
-                            <th className="th">ТФ</th><th className="th">Стратегія</th><th className="th text-right">Угод</th><th className="th text-right">WR 12м</th>
+                            <th className="th">ТФ</th><th className="th">Стратегія</th><th className="th text-right">Угод</th><th className="th text-right">WR</th><th className="th text-right">R 12м</th>
                             <th className="th text-right">WR 1м</th><th className="th text-right">WR 3м</th><th className="th text-right">WR 6м</th>
                             <th className="th text-right">PF</th><th className="th text-right">Exp. R</th><th className="th text-right">Net %</th><th className="th text-right">OOS Exp. R</th><th className="th">Остання угода</th>
                           </tr></thead>
                           <tbody>{a.strategies.map((s, i) => (
                             <tr key={i} className="border-t border-line">
                               <td className="td num">{s.tf}</td><td className="td">{s.name}</td><td className="td num text-right">{s.trades}</td><td className="td num text-right">{pct(s.winRate)}</td>
+                              <td className={`td num text-right ${(s.r12 ?? 0) >= 0 ? 'text-bull' : 'text-bear'}`}>{s.r12 === undefined ? '—' : `${s.r12 >= 0 ? '+' : ''}${s.r12.toFixed(1)}`}</td>
                               <td className="td num text-right"><WrCell p={s.wr.m1} /></td><td className="td num text-right"><WrCell p={s.wr.m3} /></td><td className="td num text-right"><WrCell p={s.wr.m6} /></td>
                               <td className="td num text-right">{s.profitFactor.toFixed(2)}</td>
                               <td className={`td num text-right ${s.expectancyR >= 0 ? 'text-bull' : 'text-bear'}`}>{s.expectancyR.toFixed(2)}</td>
@@ -249,7 +255,8 @@ export default function DailyTab() {
           </tbody>
         </table>
         <p className="px-3 py-2 text-[10px] leading-snug text-mute">
-          Bias — збіг тренду структури на 1D/4H/1H (лише закриті бари). Стратегії: пошук і модуляція на 1H і 4H за останні {DAILY_SETTINGS.months} міс,
+          Bias — збіг тренду структури на 1D/4H/1H (лише закриті бари). Стратегії: пошук і модуляція на 1H і 4H за останні {DAILY_SETTINGS.months} міс; показуються лише прибуткові понад рік
+          (net R &gt; 0 за останні 12 міс і в кожному півріччі, ≥ 20 угод за рік, прибуток на OOS) — «немає» означає, що таких не знайшлося,
           ризик {DAILY_SETTINGS.riskPct}% на угоду, новини не враховуються. WR 1м/3м/6м — частка прибуткових угод, закритих за останні 30/91/182 дні (у дужках — кількість угод).
           Клік по рядку — деталі. Не є фінансовою порадою.
         </p>

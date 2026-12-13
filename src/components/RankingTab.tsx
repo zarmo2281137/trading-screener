@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import type { Metrics, RankCriterion, StrategyResult } from '@/lib/types';
 import { fmtDuration } from '@/lib/time';
+import { LongTermVerdict, longTermHint, monthlyR } from '@/lib/engine/longterm';
 import { useStore } from './store';
 import { Empty, RankBadge, Sparkline, StyleBadge, backtestLabel, fmtPF, fmtPct, fmtRn, signClass } from './ui';
 
@@ -31,9 +32,60 @@ function MetricsCol({ title, m }: { title: string; m: Metrics }) {
   );
 }
 
-function Detail({ s }: { s: StrategyResult }) {
+const MONTHS = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
+
+/** Перевірка «прибуткова понад рік»: кожна умова з фактичним значенням */
+export function VerdictCard({ v }: { v: LongTermVerdict }) {
+  return (
+    <div className="card p-2">
+      <div className="mb-1 flex items-center gap-2 text-[10px] font-medium uppercase text-mute">
+        Прибуткова понад рік?
+        <span className={`rounded-sm border px-1 font-semibold ${v.pass ? 'border-bull/60 text-bull' : 'border-bear/60 text-bear'}`}>{v.pass ? 'так' : 'ні'}</span>
+      </div>
+      <div className="grid grid-cols-[auto_1fr_auto] gap-x-2 gap-y-0.5">
+        {v.checks.map((c) => (
+          <React.Fragment key={c.key}>
+            <span className={c.pass ? 'text-bull' : 'text-bear'}>{c.pass ? '✓' : '✗'}</span>
+            <span className="text-mute">{c.label}</span>
+            <span className="num text-right">{c.value}</span>
+          </React.Fragment>
+        ))}
+      </div>
+      <div className="mt-1 text-[10px] text-mute">R — після спреду, комісії, проковзування і свопів.</div>
+    </div>
+  );
+}
+
+/** Теплова карта net R по місяцях (за часом закриття угод) */
+export function MonthlyGrid({ trades }: { trades: { exitTime: number; r: number }[] }) {
+  const rows = monthlyR(trades);
+  if (!rows.length) return null;
+  const cell = (v: number | null) => {
+    if (v === null) return 'text-mute';
+    const a = Math.min(1, Math.abs(v) / 4);
+    return v > 0 ? (a > 0.5 ? 'bg-bull/40' : 'bg-bull/20') : v < 0 ? (a > 0.5 ? 'bg-bear/40' : 'bg-bear/20') : '';
+  };
+  return (
+    <div className="card overflow-auto p-2 lg:col-span-3">
+      <div className="mb-1 text-[10px] font-medium uppercase text-mute">Net R по місяцях</div>
+      <table className="w-full border-collapse">
+        <thead><tr><th className="th">Рік</th>{MONTHS.map((m) => <th key={m} className="th text-right">{m}</th>)}<th className="th text-right">Рік, R</th></tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={r.year} className="border-t border-line">
+            <td className="td num">{r.year}</td>
+            {r.months.map((v, i) => <td key={i} className={`td num text-right ${cell(v)}`}>{v === null ? '·' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}`}</td>)}
+            <td className={`td num text-right font-semibold ${signClass(r.total)}`}>{r.total >= 0 ? '+' : ''}{r.total.toFixed(1)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function Detail({ s, v }: { s: StrategyResult; v?: LongTermVerdict }) {
   return (
     <div className="grid grid-cols-1 gap-2 bg-bg/60 p-2 lg:grid-cols-3">
+      {v && <VerdictCard v={v} />}
       <div className="card p-2">
         <div className="mb-1 text-[10px] font-medium uppercase text-mute">Параметри</div>
         <div className="num grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
@@ -74,12 +126,13 @@ function Detail({ s }: { s: StrategyResult }) {
           </table>
         )}
       </div>
+      <MonthlyGrid trades={s.trades} />
     </div>
   );
 }
 
 export default function RankingTab() {
-  const { ranked, selected, selectStrategy, criterion, setCriterion, result, run, running, settings, setSettings, styleFilter } = useStore();
+  const { ranked, selected, selectStrategy, criterion, setCriterion, result, run, running, settings, setSettings, styleFilter, longTermOnly, setLongTermOnly, verdicts, hiddenByLongTerm } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   if (!result) return <Empty><div>{running ? 'Виконується пошук стратегій…' : <><div className="mb-2">Рейтинг порожній — запустіть цикл.</div><button className="btn btn-primary" onClick={run}>Запустити цикл</button></>}</div></Empty>;
   return (
@@ -92,10 +145,30 @@ export default function RankingTab() {
         <select className="inp" value={criterion} onChange={(e) => setCriterion(e.target.value as RankCriterion)}>
           {CRITERIA.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
         </select>
-        <span className="text-mute">Найкращі зверху · стратегій: <span className="num text-ink">{ranked.length}</span></span>
+        <span className="text-mute">Найкращі зверху · стратегій: <span className="num text-ink">{ranked.length}</span>{hiddenByLongTerm > 0 && <> · приховано: <span className="num text-ink">{hiddenByLongTerm}</span></>}</span>
+        <label className="flex items-center gap-1" title="Історія ≥ 12 міс, прибуток за останні 12 міс і в кожному з двох півріч, ≥ 20 угод за рік, прибуток за все вікно, OOS ≥ 8 угод з E > 0. Усе після витрат.">
+          <input type="checkbox" checked={longTermOnly} onChange={(e) => setLongTermOnly(e.target.checked)} />
+          <span className={longTermOnly ? 'text-lime' : ''}>лише прибуткові понад рік</span>
+        </label>
         <span className="ml-auto text-[10px] text-mute">Клік по рядку — вибір стратегії для графіка та журналу угод; ▸ — деталі</span>
       </div>
-      {ranked.length === 0 ? (
+      {ranked.length === 0 && longTermOnly && hiddenByLongTerm > 0 ? (
+        <div className="flex flex-1 items-start justify-center p-5">
+          <div className="clip-corner max-w-[620px] border border-lime/30 bg-panel2 p-5">
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-warn">Немає стратегій, прибуткових понад рік</div>
+            <p className="text-[13px] leading-relaxed">{longTermHint((result.window.endTime - result.window.startTime) / 86_400_000)}</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-mute">
+              Знайдено {hiddenByLongTerm} стратегій, але жодна не пройшла всі умови: історія ≥ 12 міс, прибуток за останні 12 міс і в кожному з двох півріч,
+              ≥ 20 угод за рік, прибуток за все вікно та на Out-of-Sample (≥ 8 угод). Розгорніть ▸ рядок після вимкнення фільтра, щоб побачити, яка умова не виконана.
+            </p>
+            <p className="num mt-2 text-[10px] text-mute">{backtestLabel(result.window, settings.isSplit)}</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {settings.backtestMonths !== null && settings.backtestMonths < 18 && <button className="btn btn-primary" onClick={() => setSettings({ backtestMonths: 18 })}>Перейти на 18 міс</button>}
+              <button className="btn" onClick={() => setLongTermOnly(false)}>Показати всі знайдені (без фільтра)</button>
+            </div>
+          </div>
+        </div>
+      ) : ranked.length === 0 ? (
         result.strategies.length > 0 ? (
           <Empty>Для стилю «{styleFilter}» стратегій немає. Оберіть «Усі» або інший стиль.</Empty>
         ) : (
@@ -122,12 +195,12 @@ export default function RankingTab() {
                 <th className="th text-right">Угод</th><th className="th text-right">Win Rate</th><th className="th text-right">PF</th>
                 <th className="th text-right">Expect. R</th><th className="th text-right">Net %</th><th className="th text-right">Max DD</th>
                 <th className="th text-right">Сер. утрим.</th><th className="th text-right">Composite</th><th className="th text-right">OOS конс.</th>
-                <th className="th text-right">OOS E</th><th className="th">Equity</th>
+                <th className="th text-right">OOS E</th><th className="th text-right" title="Net R за останні 12 міс (угоди, закриті за 365 днів до кінця вікна)">R · 12 міс</th><th className="th" title="Прибуткова понад рік">≥1р</th><th className="th">Equity</th>
               </tr>
             </thead>
             <tbody>
               {ranked.map((s) => {
-                const m = s.metrics, isSel = selected?.id === s.id, isOpen = open === s.id;
+                const m = s.metrics, isSel = selected?.id === s.id, isOpen = open === s.id, v = verdicts.get(s.id);
                 return (
                   <React.Fragment key={s.id}>
                     <tr onClick={() => selectStrategy(s.id)} className={`cursor-pointer border-t border-line transition-colors duration-150 hover:bg-panel2 ${isSel ? 'bg-lime/[0.07] shadow-[inset_3px_0_0_#C6FF3D]' : ''}`}>
@@ -145,9 +218,11 @@ export default function RankingTab() {
                       <td className="td num text-right font-medium">{s.compositeScore.toFixed(1)}</td>
                       <td className="td num text-right">{(s.oosConsistency * 100).toFixed(0)}%</td>
                       <td className={`td num text-right ${signClass(s.oosMetrics.expectancyR)}`}>{s.oosMetrics.trades ? fmtRn(s.oosMetrics.expectancyR, 3) : '—'}</td>
+                      <td className={`td num text-right ${signClass(v?.last12.sumR ?? 0)}`}>{v ? `${v.last12.sumR >= 0 ? '+' : ''}${v.last12.sumR.toFixed(1)}` : '—'}</td>
+                      <td className={`td ${v?.pass ? 'text-bull' : 'text-bear'}`} title={v?.checks.filter((c) => !c.pass).map((c) => `✗ ${c.label}: ${c.value}`).join('\n') || 'Усі умови виконані'}>{v?.pass ? '✓' : '✗'}</td>
                       <td className="td"><Sparkline values={m.equity.map((e) => e.value)} /></td>
                     </tr>
-                    {isOpen && <tr><td colSpan={15} className="p-0"><Detail s={s} /></td></tr>}
+                    {isOpen && <tr><td colSpan={17} className="p-0"><Detail s={s} v={v} /></td></tr>}
                   </React.Fragment>
                 );
               })}

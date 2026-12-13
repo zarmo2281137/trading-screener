@@ -10,6 +10,7 @@ import { parseCalendarJson } from '@/lib/calendar/calendar';
 import { parseCsv } from '@/lib/data/csv';
 import { detectSMC } from '@/lib/engine/smcDetector';
 import { rankStrategies } from '@/lib/engine/metrics';
+import { LongTermVerdict, longTermVerdict } from '@/lib/engine/longterm';
 import { PipelineClient } from '@/workers/protocol';
 
 export interface Layers {
@@ -43,11 +44,29 @@ export interface Settings {
   /** Період бектесту, міс. (null — уся історія) */
   backtestMonths: number | null;
 }
-const DEFAULT_SETTINGS: Settings = { isSplit: 0.7, maxCandidates: 10, swingN: 2, riskPct: 0.3, newsMode: 'IGNORE', newsWindowMin: 30, backtestMonths: 12 };
+const DEFAULT_SETTINGS: Settings = { isSplit: 0.7, maxCandidates: 10, swingN: 2, riskPct: 0.3, newsMode: 'IGNORE', newsWindowMin: 30, backtestMonths: 18 };
+
+const PREFS_KEY = 'fx-smc-lab:prefs:v1';
+interface Prefs { settings: Settings; criterion: RankCriterion; longTermOnly: boolean; layers: Layers }
+const CRITERIA_KEYS: RankCriterion[] = ['composite', 'netProfitPct', 'profitFactor', 'expectancyR', 'winRate', 'lowestMaxDD'];
+/** Захист від зіпсованого / застарілого запису в localStorage */
+export function sanitizeSettings(s: Settings): Settings {
+  const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : d);
+  const D = DEFAULT_SETTINGS;
+  return {
+    isSplit: num(s.isSplit, 0.5, 0.9, D.isSplit),
+    maxCandidates: Math.round(num(s.maxCandidates, 1, 40, D.maxCandidates)),
+    swingN: num(s.swingN, 2, 3, D.swingN) === 3 ? 3 : 2,
+    riskPct: num(s.riskPct, 0.05, 5, D.riskPct),
+    newsMode: s.newsMode === 'BLOCK' ? 'BLOCK' : 'IGNORE',
+    newsWindowMin: num(s.newsWindowMin, 5, 240, D.newsWindowMin),
+    backtestMonths: s.backtestMonths === null ? null : num(s.backtestMonths, 1, 240, D.backtestMonths as number),
+  };
+}
 
 export type Section = 'chart' | 'daily' | 'research' | 'ranking' | 'trades' | 'calendar' | 'risk' | 'scan';
 export const BACKTEST_OPTIONS: { v: number | null; l: string }[] = [
-  { v: 3, l: '3 міс' }, { v: 6, l: '6 міс' }, { v: 12, l: '12 міс' }, { v: 24, l: '24 міс' }, { v: null, l: 'Уся історія' },
+  { v: 3, l: '3 міс' }, { v: 6, l: '6 міс' }, { v: 12, l: '12 міс' }, { v: 18, l: '18 міс' }, { v: 24, l: '24 міс' }, { v: null, l: 'Уся історія' },
 ];
 
 export function effectiveStyles(tf: Timeframe, f: StyleFilter): TradeStyle[] {
@@ -75,6 +94,12 @@ interface Store {
   result: PipelineResult | null;
   running: boolean;
   ranked: StrategyResult[];
+  /** Показувати лише стратегії, стабільно прибуткові понад рік (див. engine/longterm.ts). За замовчуванням увімкнено. */
+  longTermOnly: boolean; setLongTermOnly: (v: boolean) => void;
+  /** Вердикт «понад рік» для кожної стратегії поточного прогону (id → вердикт) */
+  verdicts: Map<string, LongTermVerdict>;
+  /** Скільки стратегій приховано фільтром «понад рік» */
+  hiddenByLongTerm: number;
   selected: StrategyResult | null;
   selectStrategy: (id: string) => void;
   selectedTradeId: number | null;
@@ -107,6 +132,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [tradeFilter, setTradeFilter] = useState<TradeFilter>({ kind: 'all', n: 20 });
   const [settings, setSettingsRaw] = useState<Settings>(DEFAULT_SETTINGS);
   const [criterion, setCriterion] = useState<RankCriterion>('composite');
+  const [longTermOnly, setLongTermOnly] = useState(true);
+  // налаштування переживають перезавантаження сторінки
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) {
+        const v = JSON.parse(raw) as Partial<Prefs>;
+        if (v.settings && typeof v.settings === 'object') setSettingsRaw((s) => sanitizeSettings({ ...s, ...v.settings }));
+        if (v.criterion && CRITERIA_KEYS.includes(v.criterion)) setCriterion(v.criterion);
+        if (typeof v.longTermOnly === 'boolean') setLongTermOnly(v.longTermOnly);
+        if (v.layers && typeof v.layers === 'object') setLayers((l) => ({ ...l, ...v.layers }));
+      }
+    } catch { /* пошкоджений запис — ігноруємо */ }
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ settings, criterion, longTermOnly, layers } satisfies Prefs)); } catch { /* ignore */ }
+  }, [restored, settings, criterion, longTermOnly, layers]);
   const [loading, setLoading] = useState(true);
   const [runState, setRunState] = useState<{ key: string; result: PipelineResult } | null>(null);
   const [running, setRunning] = useState(false);
@@ -238,12 +283,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const resultKey = data ? `${data.key}|${settings.backtestMonths ?? 'all'}` : '';
   const result = runState && runState.key === resultKey ? runState.result : null;
 
-  const ranked = useMemo(() => {
-    if (!result) return [] as StrategyResult[];
-    const list = result.strategies.filter((s) => styleFilter === 'ALL' || s.params.style === styleFilter);
-    return rankStrategies(list, criterion);
-  }, [result, criterion, styleFilter]);
+  const verdicts = useMemo(() => {
+    const m = new Map<string, LongTermVerdict>();
+    if (result) for (const s of result.strategies) m.set(s.id, longTermVerdict(s.trades, result.window, s.oosMetrics));
+    return m;
+  }, [result]);
+  const { ranked, hiddenByLongTerm } = useMemo(() => {
+    if (!result) return { ranked: [] as StrategyResult[], hiddenByLongTerm: 0 };
+    const byStyle = result.strategies.filter((s) => styleFilter === 'ALL' || s.params.style === styleFilter);
+    const list = longTermOnly ? byStyle.filter((s) => verdicts.get(s.id)?.pass) : byStyle;
+    // ранги перераховуються після фільтра: #1 — найкраща серед показаних
+    return { ranked: rankStrategies(list, criterion), hiddenByLongTerm: byStyle.length - list.length };
+  }, [result, criterion, styleFilter, longTermOnly, verdicts]);
   const selected = useMemo(() => ranked.find((s) => s.id === selectedId) ?? ranked[0] ?? null, [ranked, selectedId]);
+  // якщо фільтр сховав обрану стратегію — скидаємо обрану угоду, щоб вона не «висіла» від іншої стратегії
+  const prevSelRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = selected?.id ?? null;
+    if (prevSelRef.current !== null && prevSelRef.current !== id) setSelectedTradeId(null);
+    prevSelRef.current = id;
+  }, [selected]);
 
   const selectStrategy = useCallback((id: string) => { setSelectedId(id); setSelectedTradeId(null); }, []);
   const focusRange = useCallback((from: number, to: number) => setFocus((f) => ({ from, to, nonce: (f?.nonce ?? 0) + 1 })), []);
@@ -265,7 +324,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     symbol, setSymbol, tf, setTf, symbols, importCsv, calendar, importCalendar, dataError, section, setSection, notice, setNotice, styleFilter, setStyleFilter, layers, setLayers,
     tradeMode, setTradeMode, tradeFilter, setTradeFilter, settings, setSettings, criterion, setCriterion,
-    data, loading, det, result, running, ranked, selected, selectStrategy, selectedTradeId, selectTrade, focus, focusRange, run,
+    data, loading, det, result, running, ranked, longTermOnly, setLongTermOnly, verdicts, hiddenByLongTerm, selected, selectStrategy, selectedTradeId, selectTrade, focus, focusRange, run,
   };
   return (
     <Ctx.Provider value={value}>
