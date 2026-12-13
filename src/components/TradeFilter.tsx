@@ -8,7 +8,7 @@ export default function TradeFilterControl() {
     const on = tradeFilter.kind === k;
     return (
       <button key={k} onClick={() => setTradeFilter({ ...tradeFilter, kind: k })} aria-pressed={on}
-        className={`rounded-sm border px-2 py-0.5 text-[11px] font-medium transition-all duration-150 ${on ? 'border-lime bg-lime/15 text-lime shadow-[0_0_10px_rgba(129,140,248,.2)]' : 'border-line text-mute hover:border-lime/50 hover:text-ink'}`}>{l}</button>
+        className={`rounded-sm border px-2 py-0.5 text-[11px] font-medium transition-all duration-150 ${on ? 'border-lime bg-lime/15 text-lime shadow-[0_0_10px_rgba(167,139,250,.2)]' : 'border-line text-mute hover:border-lime/50 hover:text-ink'}`}>{l}</button>
     );
   };
   return (

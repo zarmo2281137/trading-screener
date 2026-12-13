@@ -5,54 +5,63 @@
 :root {
   --font-ui: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --accent: #818CF8;
+  --accent: #A78BFA;
 }
 
-html, body { height: 100%; background-color: #09090B; color: #F4F4F5; }
+html, body { height: 100%; background-color: #070A13; color: #EEF0FF; }
 body {
   font-family: var(--font-ui);
   font-size: 13px;
   font-feature-settings: 'cv11', 'ss01', 'tnum' 0;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
-  /* ледь помітне світіння акценту згори — глибина без шуму */
-  background-image: radial-gradient(1200px 500px at 70% -200px, rgba(129, 140, 248, 0.07), transparent 70%);
 }
+/* «аврора»: розмиті кольорові плями позаду інтерфейсу */
+body::before {
+  content: ''; position: fixed; inset: -20%; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(40% 35% at 15% 10%, rgba(99, 102, 241, 0.22), transparent 70%),
+    radial-gradient(35% 30% at 85% 5%, rgba(217, 70, 239, 0.14), transparent 70%),
+    radial-gradient(45% 40% at 70% 95%, rgba(34, 211, 238, 0.10), transparent 70%);
+  filter: blur(20px);
+}
+body > div { position: relative; z-index: 1; }
 
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-:focus-visible { outline: 2px solid rgba(129, 140, 248, 0.7); outline-offset: 2px; border-radius: 6px; }
-::selection { background: rgba(129, 140, 248, 0.35); }
+:focus-visible { outline: 2px solid rgba(167, 139, 250, 0.7); outline-offset: 2px; border-radius: 6px; }
+::selection { background: rgba(167, 139, 250, 0.35); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #27272A; border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-thumb:hover { background: #3F3F46; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: #232842; border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: #3A4166; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
-* { scrollbar-color: #27272A transparent; scrollbar-width: thin; }
+* { scrollbar-color: #232842 transparent; scrollbar-width: thin; }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-panel2 px-3 py-1.5 text-[12px] font-medium text-ink shadow-sm transition-colors duration-150 hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-panel2; }
-  .btn-primary { @apply border-transparent bg-lime font-semibold text-zinc-950 hover:border-transparent hover:bg-indigo-300 disabled:hover:bg-lime; }
-  .inp { @apply rounded-md border border-line bg-bg px-2 py-1.5 text-[12px] text-ink outline-none transition-shadow duration-150 focus:border-lime/70 focus:shadow-neon; }
-  .th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-line bg-panel px-2.5 py-2 text-left text-[11px] font-medium text-mute; }
-  .td { @apply whitespace-nowrap px-2.5 py-2; }
-  .card { @apply rounded-lg border border-edge bg-panel shadow-card; }
+  .glass { @apply border border-white/[0.08] bg-[#0E1222]/80 backdrop-blur-xl; background-image: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0) 40%); }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[12px] font-medium text-ink transition-all duration-150 hover:border-white/20 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-white/10 disabled:hover:bg-white/[0.04]; }
+  .btn-primary { @apply border-transparent bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 font-semibold text-white shadow-lg shadow-violet-500/25 hover:border-transparent hover:brightness-110 disabled:hover:brightness-100; }
+  .inp { @apply rounded-[10px] border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[12px] text-ink outline-none transition-shadow duration-150 focus:border-lime/70 focus:shadow-neon; }
+  .th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-white/[0.06] bg-[#0E1222] px-3 py-2.5 text-left text-[11px] font-medium text-mute; }
+  .td { @apply whitespace-nowrap px-3 py-2.5; }
+  .card { @apply glass rounded-2xl shadow-card; }
   .lbl { @apply text-[11px] font-medium text-mute; }
   /* колишні «зрізані кути» — тепер звичайні заокруглення */
-  .clip-corner { @apply rounded-lg; }
-  .clip-tag { @apply rounded-md; }
-  .seg { @apply inline-flex gap-0.5 rounded-md border border-line bg-bg p-0.5; }
-  .seg > button { @apply rounded-[5px] px-2.5 py-1 text-[12px] font-medium text-mute transition-colors duration-150 hover:bg-panel2 hover:text-ink; }
-  .seg > button[aria-pressed='true'] { @apply bg-zinc-800 text-ink shadow-sm ring-1 ring-inset ring-white/10; }
-  .chip { @apply inline-flex items-center gap-1 rounded-full border border-line bg-panel2 px-2 py-0.5 text-[11px] text-mute; }
+  .clip-corner { @apply rounded-2xl; }
+  .clip-tag { @apply rounded-xl; }
+  .seg { @apply inline-flex gap-0.5 rounded-xl border border-white/[0.08] bg-black/20 p-1; }
+  .seg > button { @apply rounded-lg px-2.5 py-1 text-[12px] font-medium text-mute transition-all duration-150 hover:text-ink; }
+  .seg > button[aria-pressed='true'], .seg > button[data-state='on'] { @apply bg-gradient-to-b from-violet-500/90 to-indigo-600/90 text-white shadow-md shadow-violet-900/40; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-mute; }
   .scroll-x { @apply overflow-x-auto overscroll-x-contain; scrollbar-width: none; }
   .scroll-x::-webkit-scrollbar { display: none; }
 }
 
 tbody tr { transition: background-color 120ms; }
-tbody tr:hover { background-color: rgba(255, 255, 255, 0.025); }
+tbody tr:hover { background-color: rgba(167, 139, 250, 0.05); }
 
 input[type='number'] { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-input[type='checkbox'], input[type='radio'] { accent-color: #818CF8; }
+input[type='checkbox'], input[type='radio'] { accent-color: #A78BFA; }
 select.inp { padding-right: 6px; }
 
 @keyframes pulse-dot { 0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6); } 50% { box-shadow: 0 0 0 5px rgba(56, 189, 248, 0); } }

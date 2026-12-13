@@ -257,7 +257,7 @@ export default function RankingTab() {
                 const m = s.metrics, isSel = selected?.id === s.id, isOpen = open === s.id, v = verdicts.get(s.id);
                 return (
                   <React.Fragment key={s.id}>
-                    <tr onClick={() => selectStrategy(s.id)} className={`cursor-pointer border-t border-line transition-colors duration-150 hover:bg-panel2 ${isSel ? 'bg-lime/[0.07] shadow-[inset_3px_0_0_#818CF8]' : ''}`}>
+                    <tr onClick={() => selectStrategy(s.id)} className={`cursor-pointer border-t border-line transition-colors duration-150 hover:bg-panel2 ${isSel ? 'bg-lime/[0.07] shadow-[inset_3px_0_0_#A78BFA]' : ''}`}>
                       <td className="td"><button className="text-mute hover:text-ink" onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : s.id); }}>{isOpen ? '▾' : '▸'}</button></td>
                       <td className="td"><RankBadge rank={s.rank} /></td>
                       <td className="td max-w-[300px] truncate" title={s.name}>{s.name}</td>

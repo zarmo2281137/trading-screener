@@ -3,7 +3,7 @@ import { fmtDuration } from '@/lib/time';
 import type { Layers } from './store';
 
 export const COLORS = {
-  bull: '#34D399', bear: '#F87171', warn: '#FBBF24', low: '#FDE68A', lime: '#818CF8', magenta: '#38BDF8', mute: '#A1A1AA', ink: '#F4F4F5', bg: '#09090B',
+  bull: '#34D399', bear: '#FB7185', warn: '#FBBF24', low: '#FDE68A', lime: '#A78BFA', magenta: '#22D3EE', mute: '#8E93B5', ink: '#EEF0FF', bg: '#070A13',
 };
 export const TOP3_COLORS = [COLORS.lime, COLORS.magenta, '#22D3EE'];
 const IMPACT_COL: Record<Impact, string> = { High: COLORS.bear, Medium: COLORS.warn, Low: COLORS.low };
@@ -85,7 +85,7 @@ function drawWindowDim(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View) 
   if (w.startIndex < v.from) return;
   const x = v.x(w.startIndex - 0.5);
   if (x === null || x <= 0) return;
-  ctx.fillStyle = 'rgba(9,9,11,0.62)';
+  ctx.fillStyle = 'rgba(7,10,19,0.62)';
   ctx.fillRect(0, 0, Math.min(x, v.plotW), v.plotH);
 }
 
@@ -93,7 +93,7 @@ function tag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, 
   font(ctx, 9, '500');
   const tw = ctx.measureText(text).width + 8;
   const x0 = side === 'r' ? x + 3 : x - 3 - tw;
-  ctx.fillStyle = 'rgba(9,9,11,0.88)';
+  ctx.fillStyle = 'rgba(7,10,19,0.88)';
   ctx.fillRect(x0, y - 9, tw, 13);
   ctx.strokeStyle = hexA(col, 0.7);
   ctx.strokeRect(x0 + 0.5, y - 8.5, tw - 1, 12);
@@ -344,7 +344,7 @@ function drawTrade(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View, t: T
   const dirCol = t.dir === 1 ? COLORS.bull : COLORS.bear;
   const mcol = set.color ?? dirCol;
   if (boxes) {
-    ctx.fillStyle = 'rgba(248,113,113,0.17)';
+    ctx.fillStyle = 'rgba(251,113,133,0.17)';
     ctx.fillRect(xe, Math.min(ye, ysl), w, Math.abs(ysl - ye));
     if (!t.noTarget) { // без фіксованої цілі (вихід за сигналом) — зеленої зони цілі немає
       ctx.fillStyle = 'rgba(52,211,153,0.14)';

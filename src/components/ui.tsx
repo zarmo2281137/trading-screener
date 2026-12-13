@@ -1,10 +1,12 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
+import { ChevronDown, Inbox } from 'lucide-react';
+import { PopoverContent, PopoverRoot, PopoverTrigger } from './ui/popover';
 import type { Impact, TradeStyle } from '@/lib/types';
 
 export const C = {
-  bull: '#34D399', bear: '#F87171', warn: '#FBBF24', low: '#FDE68A', lime: '#818CF8', magenta: '#38BDF8',
-  ink: '#F4F4F5', mute: '#A1A1AA', line: '#27272A', panel: '#111113', bg: '#09090B',
+  bull: '#34D399', bear: '#FB7185', warn: '#FBBF24', low: '#FDE68A', lime: '#A78BFA', magenta: '#22D3EE',
+  ink: '#EEF0FF', mute: '#8E93B5', line: '#232842', panel: '#0E1222', bg: '#070A13',
 };
 export const IMPACT_COLOR: Record<Impact, string> = { High: C.bear, Medium: C.warn, Low: C.low };
 export const IMPACT_LABEL: Record<Impact, string> = { High: 'High', Medium: 'Medium', Low: 'Low' };
@@ -36,31 +38,27 @@ export function ImpactChip({ impact }: { impact: Impact }) {
   );
 }
 
+/** Спливаюча панель — Radix Popover (shadcn/ui): фокус, Escape, позиціонування біля краю екрана */
 export function Popover({ label, children, align = 'left', width = 260 }: { label: React.ReactNode; children: React.ReactNode; align?: 'left' | 'right'; width?: number }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
   return (
-    <div className="relative" ref={ref}>
-      <button className={`btn ${open ? '!border-zinc-600 !bg-zinc-800' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{label} <span className={`text-mute transition-transform ${open ? 'rotate-180' : ''}`}>▾</span></button>
-      {open && (
-        <div className={`absolute top-full z-50 mt-1.5 max-w-[calc(100vw-16px)] rounded-lg border border-line bg-panel2/95 p-3 shadow-2xl shadow-black/60 backdrop-blur ${align === 'right' ? 'right-0' : 'left-0'}`} style={{ width }}>
-          {children}
-        </div>
-      )}
-    </div>
+    <PopoverRoot>
+      <PopoverTrigger asChild>
+        <button className="btn group data-[state=open]:border-white/20 data-[state=open]:bg-white/[0.08]">{label} <ChevronDown className="size-3.5 text-mute transition-transform group-data-[state=open]:rotate-180" /></button>
+      </PopoverTrigger>
+      <PopoverContent align={align === 'right' ? 'end' : 'start'} style={{ width }}>{children}</PopoverContent>
+    </PopoverRoot>
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="flex h-full min-h-[80px] items-center justify-center p-4 text-center text-mute">{children}</div>;
+/** Порожній стан з іконкою */
+export function Empty({ children, icon }: { children: React.ReactNode; icon?: React.ReactNode }) {
+  return (
+    <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-3 p-6 text-center text-mute">
+      <div className="flex size-11 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-violet-500/20 to-cyan-400/10 text-violet-200">{icon ?? <Inbox className="size-5" />}</div>
+      <div className="max-w-[460px] text-[13px] leading-relaxed">{children}</div>
+    </div>
+  );
 }
-
 export function Sparkline({ values, w = 70, h = 20 }: { values: number[]; w?: number; h?: number }) {
   if (values.length < 2) return <span className="text-mute">—</span>;
   const step = Math.max(1, Math.floor(values.length / 40));

@@ -5,7 +5,7 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
 import './globals.css';
 
-export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#09090B' };
+export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#070A13' };
 
 export const metadata: Metadata = {
   title: 'FX SMC Lab — SMC/ICT дослідження та бектест',

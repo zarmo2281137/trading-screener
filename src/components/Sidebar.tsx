@@ -5,6 +5,8 @@ import { fetchReal } from '@/lib/data/realData';
 import { effectiveStyles, Section, useProgress, useStore } from './store';
 import { IconBook, IconCal, IconChart, IconChevron, IconFlask, IconList, IconPlay, IconRank, IconShield, IconSun } from './Icons';
 import { fmtPct } from './ui';
+import { Activity } from 'lucide-react';
+import { Tip } from './ui/tooltip';
 
 type NavItem = { id: Section; label: string; icon: React.ComponentType<{ className?: string }> };
 /** Навігація згрупована за задачами: що з ринком → які стратегії працюють → інструменти дослідження */
@@ -58,7 +60,7 @@ function useQuotes(): Record<string, Quote> {
   return q;
 }
 
-export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onCloseMobile }: { collapsed: boolean; onToggle: () => void; mobileOpen?: boolean; onCloseMobile?: () => void }) {
+export default function Sidebar({ collapsed, onToggle, sheet = false, onNavigate: onCloseMobile }: { collapsed: boolean; onToggle: () => void; sheet?: boolean; onNavigate?: () => void }) {
   const st = useStore();
   const p = useProgress();
   const quotes = useQuotes();
@@ -79,20 +81,15 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
 
   return (
     <>
-    {mobileOpen && <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden" onClick={onCloseMobile} aria-hidden />}
-    <aside className={`z-50 flex shrink-0 flex-col border-r border-edge bg-panel/95 backdrop-blur transition-[width,transform] duration-200
-      fixed inset-y-0 left-0 w-[260px] md:relative md:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl shadow-black' : '-translate-x-full'}
-      ${collapsed ? 'md:w-16' : 'md:w-[240px]'}`}>
+    <aside className={sheet ? 'flex h-full w-full flex-col' : `glass relative z-10 m-3 mr-0 hidden shrink-0 flex-col rounded-2xl shadow-card transition-[width] duration-200 md:flex ${collapsed ? 'w-[68px]' : 'w-[248px]'}`}>
       {/* логотип */}
-      <div className={`flex h-14 shrink-0 items-center border-b border-line ${collapsed ? 'justify-center' : 'gap-2.5 px-4'}`}>
-        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden className="shrink-0">
-          <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#A5B4FC" /><stop offset="1" stopColor="#6366F1" /></linearGradient></defs>
-          <rect width="28" height="28" rx="8" fill="url(#lg)" />
-          <path d="M7 18.5l4.5-5 3 3 6-7.5" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+      <div className={`flex h-16 shrink-0 items-center border-b border-white/[0.06] ${collapsed ? 'justify-center' : 'gap-3 px-4'}`}>
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 shadow-glow">
+          <Activity className="size-5 text-white" strokeWidth={2.4} />
+        </div>
         {!collapsed && (
           <div className="leading-none">
-            <div className="text-[15px] font-semibold tracking-tight">FX SMC <span className="text-lime">Lab</span></div>
+            <div className="text-[16px] font-bold tracking-tight">FX SMC <span className="bg-gradient-to-r from-violet-300 to-cyan-300 bg-clip-text text-transparent">Lab</span></div>
             <div className="mt-1 text-[11px] text-mute">SMC · тренд · пробій · PA</div>
           </div>
         )}
@@ -101,17 +98,16 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
       {/* навігація */}
       <nav className="shrink-0 py-1" aria-label="Розділи">
         {NAV.map((g) => (
-          <div key={g.group} className={collapsed ? 'border-t border-line/60 first:border-t-0' : ''}>
+          <div key={g.group} className={collapsed ? 'border-t border-white/[0.06]/60 first:border-t-0' : ''}>
             {!collapsed && <div className="px-4 pb-1 pt-3 text-[11px] font-medium text-zinc-500">{g.group}</div>}
             {g.items.map((n) => {
           const on = st.section === n.id;
           return (
-            <button key={n.id} onClick={() => { st.setSection(n.id); onCloseMobile?.(); }} title={n.label} aria-current={on ? 'page' : undefined}
-              className={`group relative flex items-center rounded-md text-left text-[13px] font-medium transition-colors duration-150 ${collapsed ? 'mx-auto h-10 w-10 justify-center' : 'mx-2 h-8 w-[calc(100%-16px)] gap-3 px-2.5'} ${on ? 'bg-white/[0.06] text-ink' : 'text-mute hover:bg-white/[0.04] hover:text-ink'}`}>
-              {on && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-lime" />}
-              <n.icon className={on ? 'text-lime' : 'text-mute group-hover:text-ink'} />
+            <Tip key={n.id} content={collapsed ? n.label : undefined}><button onClick={() => { st.setSection(n.id); onCloseMobile?.(); }} title={n.label} aria-current={on ? 'page' : undefined}
+              className={`group relative flex items-center rounded-xl text-left text-[13px] font-medium transition-all duration-150 ${collapsed ? 'mx-auto my-0.5 h-10 w-10 justify-center' : 'mx-2 my-0.5 h-9 w-[calc(100%-16px)] gap-3 px-3'} ${on ? 'bg-gradient-to-r from-violet-500/25 to-indigo-500/5 text-white ring-1 ring-inset ring-violet-400/30' : 'text-mute hover:bg-white/[0.05] hover:text-ink'}`}>
+              <n.icon className={on ? 'text-violet-300' : 'text-mute group-hover:text-ink'} />
               {!collapsed && <span className="truncate">{n.label}</span>}
-            </button>
+            </button></Tip>
           );
             })}
           </div>
@@ -119,7 +115,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
       </nav>
 
       {/* інструменти */}
-      <div className="flex min-h-0 flex-1 flex-col border-t border-line">
+      <div className="flex min-h-0 flex-1 flex-col border-t border-white/[0.06]">
         {!collapsed && (
           <div className="flex items-center justify-between px-3.5 pb-1 pt-2.5">
             <span className="text-[11px] font-medium text-zinc-500">Інструменти</span><span className="text-[11px] font-medium text-zinc-500">Ціна · 1D</span>
@@ -131,12 +127,12 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
             const isCsv = !INSTRUMENTS.some((i) => i.symbol === sym);
             return (
               <button key={sym} onClick={() => { st.setSymbol(sym); onCloseMobile?.(); }} aria-pressed={on} title={`${sym}${isCsv ? ' (CSV)' : ''}${q ? ` · ${q.price.toFixed(q.digits)} · ${fmtPct(q.chg, 2, true)}` : ''}`}
-                className={`relative flex items-center rounded-md transition-colors duration-150 ${collapsed ? 'mx-auto h-7 w-12 justify-center' : 'mx-2 h-9 w-[calc(100%-16px)] justify-between px-2.5'} ${on ? 'bg-lime/10 ring-1 ring-inset ring-lime/25' : 'hover:bg-white/[0.04]'}`}>
+                className={`relative flex items-center rounded-xl transition-colors duration-150 ${collapsed ? 'mx-auto h-8 w-12 justify-center' : 'mx-2 my-0.5 h-10 w-[calc(100%-16px)] justify-between px-3'} ${on ? 'bg-white/[0.07] ring-1 ring-inset ring-violet-400/30' : 'hover:bg-white/[0.04]'}`}>
                 {collapsed ? (
                   <span className={`num text-[9px] font-medium ${on ? 'text-lime' : 'text-mute'}`}>{sym.slice(0, 3)}</span>
                 ) : (
                   <>
-                    <span className={`num text-[12px] font-medium ${on ? 'text-indigo-200' : 'text-ink'}`}>{sym}{isCsv && <span className="ml-1 text-[9px] text-magenta">CSV</span>}</span>
+                    <span className={`num text-[12px] font-semibold ${on ? 'text-violet-200' : 'text-ink'}`}>{sym}{isCsv && <span className="ml-1 text-[9px] text-magenta">CSV</span>}</span>
                     {q ? (
                       <span className="flex flex-col items-end leading-tight">
                         <span className="num text-[10px] text-ink">{q.price.toFixed(q.digits)}</span>
@@ -152,7 +148,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
       </div>
 
       {/* конвеєр */}
-      <div className="shrink-0 border-t border-line p-3">
+      <div className="shrink-0 border-t border-white/[0.06] p-3">
         {collapsed ? (
           <div className="flex flex-col items-center gap-2">
             <div className="h-1 w-8 overflow-hidden rounded-full bg-line"><div className={`h-full ${col}`} style={{ width: `${pct}%` }} /></div>
@@ -179,10 +175,10 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onClo
         )}
       </div>
 
-      <button onClick={onToggle} aria-label={collapsed ? 'Розгорнути панель' : 'Згорнути панель'} title={collapsed ? 'Розгорнути' : 'Згорнути'}
+      {!sheet && <button onClick={onToggle} aria-label={collapsed ? 'Розгорнути панель' : 'Згорнути панель'} title={collapsed ? 'Розгорнути' : 'Згорнути'}
         className="absolute -right-3 top-[20px] z-20 hidden h-6 w-6 items-center justify-center rounded-full border border-line bg-panel2 text-mute shadow-sm transition-colors duration-150 hover:border-lime/60 hover:text-ink md:flex">
         <IconChevron className="h-3 w-3" left={!collapsed} />
-      </button>
+      </button>}
     </aside>
     </>
   );

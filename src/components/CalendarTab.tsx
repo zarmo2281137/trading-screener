@@ -62,7 +62,7 @@ export default function CalendarTab() {
           <span className="text-[11px] text-mute">Impact</span>
           {IMPACTS.map((i) => (
             <button key={i} onClick={() => toggle(imps, i, setImps)} className="rounded-sm border px-1.5 py-0.5 text-[11px]"
-              style={imps.includes(i) ? { borderColor: IMPACT_COLOR[i], color: IMPACT_COLOR[i], background: IMPACT_COLOR[i] + '22' } : { borderColor: '#27272A', color: '#A1A1AA' }}>
+              style={imps.includes(i) ? { borderColor: IMPACT_COLOR[i], color: IMPACT_COLOR[i], background: IMPACT_COLOR[i] + '22' } : { borderColor: '#232842', color: '#8E93B5' }}>
               {i === 'High' ? 'High / червоні' : i === 'Medium' ? 'Medium / помаранчеві' : 'Low / жовті'}
             </button>
           ))}

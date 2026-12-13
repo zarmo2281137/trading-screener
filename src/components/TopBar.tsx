@@ -1,6 +1,9 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import HistoryModal from './HistoryModal';
+import { History, Menu, SlidersHorizontal } from 'lucide-react';
+import { Button } from './ui/button';
+import { Select } from './ui/select';
 import type { Timeframe } from '@/lib/types';
 import { INSTRUMENTS, TIMEFRAMES, STYLES_FOR_TF } from '@/lib/instruments';
 import { nextHighImpact } from '@/lib/calendar/calendar';
@@ -45,7 +48,7 @@ function Countdown() {
     return () => clearInterval(id);
   }, [data]);
   return (
-    <div className="flex items-center gap-2 border border-magenta/40 bg-magenta/5 px-2.5 py-1" title="До наступної High-Impact новини для валют інструмента">
+    <div className="flex h-8 items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/[0.06] px-3" title="До наступної High-Impact новини для валют інструмента">
       <span className="pulse-dot inline-block h-2 w-2 rounded-full bg-magenta" />
       <span className="lbl !text-magenta/80">Новина</span>
       <span ref={ref} className="num max-w-[240px] truncate text-[11px]">—</span>
@@ -69,16 +72,28 @@ export default function TopBar({ onMenu }: { onMenu?: () => void }) {
   };
 
   const L = (t: string) => <span className="lbl">{t}</span>;
+  const last = (() => {
+    const b = st.data?.bars;
+    if (!b || b.length < 2) return null;
+    const a = b[b.length - 1];
+    const dayAgo = b[Math.max(0, b.length - 1 - Math.round(86_400_000 / Math.max(1, b[1].time - b[0].time)))];
+    return { price: a.close.toFixed(st.data!.profile.digits), chg: (a.close / dayAgo.close - 1) * 100 };
+  })();
 
   return (
-    <header className="shrink-0 border-b border-edge bg-panel/80 px-2 py-2 backdrop-blur sm:px-3">
-      <div className="flex items-center gap-x-4 gap-y-2 max-md:flex-col max-md:items-stretch md:flex-wrap">
-        <div className="flex items-center gap-2">
-          <button className="btn !px-2 md:hidden" onClick={onMenu} aria-label="Меню">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-          </button>
-          <span className="text-[18px] font-semibold leading-none tracking-tight">{st.symbol}</span>
-          <span className="max-w-[160px] truncate text-[12px] text-mute">{st.data?.profile.name ?? ''}</span>
+    <header className="glass relative z-20 mx-2 mt-2 shrink-0 rounded-2xl px-3 py-3 shadow-card sm:mx-3 sm:mt-3 sm:px-4">
+      <div className="flex items-center gap-x-5 gap-y-3 max-md:flex-col max-md:items-stretch md:flex-wrap">
+        <div className="flex items-center gap-3">
+          <button className="btn !h-9 !w-9 !p-0 md:hidden" onClick={onMenu} aria-label="Меню"><Menu className="size-4" /></button>
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-white/10 to-white/[0.02] text-[13px] font-bold text-violet-200">{st.symbol.slice(0, 3)}</div>
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[20px] font-bold leading-none tracking-tight">{st.symbol}</span>
+              {last && <span className="num text-[15px] font-semibold leading-none">{last.price}</span>}
+              {last && <span className={`num rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${last.chg >= 0 ? 'bg-emerald-400/15 text-emerald-300' : 'bg-rose-400/15 text-rose-300'}`}>{last.chg >= 0 ? '+' : ''}{last.chg.toFixed(2)}%</span>}
+            </div>
+            <div className="mt-1 truncate text-[12px] text-mute">{st.data?.profile.name ?? ''}{st.data ? ` · ${st.tf} · ${st.data.bars.length.toLocaleString('uk-UA')} барів` : ''}</div>
+          </div>
         </div>
         <div className="scroll-x flex items-center gap-x-4 max-md:-mx-2 max-md:px-2">
         <div className="flex shrink-0 items-center gap-1.5">{L('ТФ')}
@@ -94,7 +109,7 @@ export default function TopBar({ onMenu }: { onMenu?: () => void }) {
         </div>
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="scroll-x mt-3 flex items-center gap-x-3 gap-y-2 border-t border-white/[0.06] pt-3 max-md:-mx-3 max-md:px-3 md:flex-wrap [&>*]:shrink-0">
         <Popover label={<><IconLayers className="h-3.5 w-3.5" />Шари SMC/ICT</>} width={310}>
           <div className="space-y-1.5">
             {LAYER_DEFS.map((l) => (
@@ -105,14 +120,11 @@ export default function TopBar({ onMenu }: { onMenu?: () => void }) {
             ))}
           </div>
         </Popover>
-        <label className="flex items-center gap-1.5">{L('Угоди')}
-          <select className="inp" value={st.tradeMode} onChange={(e) => st.setTradeMode(e.target.value as TradeMode)} aria-label="Режим угод">
-            <option value="off">Вимк</option>
-            <option value="selected">Обрана стратегія</option>
-            <option value="top3">Порівняння топ-3</option>
-          </select>
-        </label>
-        <Popover label="Налаштування конвеєра" width={290}>
+        <div className="flex items-center gap-1.5">{L('Угоди')}
+          <Select<TradeMode> label="Режим угод" value={st.tradeMode} onChange={st.setTradeMode} className="!h-8"
+            options={[{ v: 'off', l: 'Вимк' }, { v: 'selected', l: 'Обрана стратегія' }, { v: 'top3', l: 'Порівняння топ-3' }]} />
+        </div>
+        <Popover label={<><SlidersHorizontal className="size-3.5" />Налаштування конвеєра</>} width={290}>
           <div className="space-y-2 text-[11px]">
             <label className="flex items-center justify-between gap-2">Частка IS (навчання)
               <input type="number" step={0.05} min={0.5} max={0.9} className="inp w-20" value={st.settings.isSplit} onChange={(e) => st.setSettings({ isSplit: Math.min(0.9, Math.max(0.5, +e.target.value || 0.7)) })} />
@@ -129,14 +141,14 @@ export default function TopBar({ onMenu }: { onMenu?: () => void }) {
             <div className="text-[10px] text-mute">Допустимі на {st.tf}: {STYLES_FOR_TF[st.tf].join(', ')}. Фільтр новин і ризик — у розділах «Економічний календар» та «Ризик та експорт».</div>
           </div>
         </Popover>
-        <div className="ml-auto flex flex-wrap items-center gap-3">
+        <div className="ml-auto flex items-center gap-3 md:flex-wrap">
           <Countdown />
           <input ref={fileRef} type="file" accept=".csv,text/csv,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          <button className="btn" onClick={() => setHistoryOpen(true)} title="Роки 5M/15M з Dukascopy / TradingView / MT5 для фільтра «понад рік»"><IconUpload className="h-3.5 w-3.5" />Історія 5M/15M</button>
-          <button className="btn" onClick={() => fileRef.current?.click()} title="Окремий набір даних як новий символ"><IconUpload className="h-3.5 w-3.5" />Імпорт CSV</button>
+          <Button size="sm" onClick={() => setHistoryOpen(true)} title="Роки 5M/15M з Dukascopy / TradingView / MT5 для фільтра «понад рік»"><History />Історія 5M/15M</Button>
+          <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} title="Окремий набір даних як новий символ"><IconUpload />Імпорт CSV</Button>
         </div>
       </div>
-      {historyOpen && <HistoryModal onClose={() => setHistoryOpen(false)} />}
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} />
     </header>
   );
 }
