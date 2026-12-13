@@ -1,5 +1,6 @@
 'use client';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import HistoryModal from './HistoryModal';
 import type { Timeframe } from '@/lib/types';
 import { INSTRUMENTS, TIMEFRAMES, STYLES_FOR_TF } from '@/lib/instruments';
 import { nextHighImpact } from '@/lib/calendar/calendar';
@@ -55,6 +56,7 @@ function Countdown() {
 export default function TopBar() {
   const st = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const isCsv = !INSTRUMENTS.some((i) => i.symbol === st.symbol);
   const allowed = effectiveStyles(st.tf, st.styleFilter);
 
@@ -125,9 +127,11 @@ export default function TopBar() {
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <Countdown />
           <input ref={fileRef} type="file" accept=".csv,text/csv,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          <button className="btn" onClick={() => fileRef.current?.click()}><IconUpload className="h-3.5 w-3.5" />Імпорт CSV</button>
+          <button className="btn" onClick={() => setHistoryOpen(true)} title="Роки 5M/15M з Dukascopy / TradingView / MT5 для фільтра «понад рік»"><IconUpload className="h-3.5 w-3.5" />Історія 5M/15M</button>
+          <button className="btn" onClick={() => fileRef.current?.click()} title="Окремий набір даних як новий символ"><IconUpload className="h-3.5 w-3.5" />Імпорт CSV</button>
         </div>
       </div>
+      {historyOpen && <HistoryModal onClose={() => setHistoryOpen(false)} />}
     </header>
   );
 }

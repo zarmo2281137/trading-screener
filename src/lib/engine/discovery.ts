@@ -227,7 +227,13 @@ export function runPipeline(input: PipelineInput, onProgress: (p: PipelineProgre
   onProgress({ stage: 'ranking', progress: 0.97, message: 'Ранжування стратегій…' });
   const strategies = rankStrategies(results, 'composite');
   onProgress({ stage: 'done', progress: 1, message: `Готово: ${strategies.length} стратегій` });
-  const window = { startIndex: start, splitIndex: split, endIndex: last, startTime: bars[start].time, splitTime: bars[Math.min(split, last)].time, endTime: bars[last].time, months };
+  let gapDays = 0;
+  const gaps: { from: number; to: number }[] = [];
+  for (let i = start + 1; i <= last; i++) {
+    const d = (bars[i].time - bars[i - 1].time) / 86_400_000;
+    if (d > 4) { gapDays += d; gaps.push({ from: bars[i - 1].time, to: bars[i].time }); }
+  }
+  const window = { gapDays, gaps, startIndex: start, splitIndex: split, endIndex: last, startTime: bars[start].time, splitTime: bars[Math.min(split, last)].time, endTime: bars[last].time, months };
   return { research, window, strategies, candidatesTested: tested, candidatesPassed: evaluated.length, durationMs: Date.now() - t0 };
 }
 

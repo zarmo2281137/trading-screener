@@ -1,7 +1,9 @@
 name: Daily asset analysis
 
-# Щодня (пн–пт) після закриття сесії Нью-Йорка рахує аналіз по всіх інструментах
-# і комітить public/daily/latest.json у main → Vercel автоматично перевикладає сайт.
+# Щодня (пн–пт) після закриття сесії Нью-Йорка:
+#  1) дописує нові 5M/15M бари Yahoo в архів public/history (історія росте понад ~60 днів, які дає Yahoo);
+#  2) рахує аналіз по всіх інструментах → public/daily/latest.json.
+# Обидва результати — одним комітом у main → Vercel автоматично перевикладає сайт.
 on:
   schedule:
     - cron: '30 22 * * 1-5' # 22:30 UTC = 00:30 за Києвом (взимку)
@@ -25,13 +27,18 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Update 5M/15M history archive
+        run: npm run history:update
+        continue-on-error: true
       - run: npm run daily
       - name: Commit result
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "daily-analysis-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/daily/latest.json
+          if [ -d public/history ]; then git add public/history; fi
           if git diff --cached --quiet; then echo "без змін"; exit 0; fi
-          git commit -m "Щоденний аналіз активів $(date -u +%F)"
+          git commit -m "Щоденний аналіз активів і архів 5M/15M $(date -u +%F)"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"

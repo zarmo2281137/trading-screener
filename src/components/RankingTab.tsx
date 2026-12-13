@@ -209,7 +209,7 @@ export default function RankingTab() {
         <div className="flex flex-1 items-start justify-center p-5">
           <div className="clip-corner max-w-[620px] border border-lime/30 bg-panel2 p-5">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-warn">Немає стратегій, прибуткових понад рік{conceptFilter !== 'ALL' ? ` · ${CONCEPT_INFO[conceptFilter].title}` : ''}</div>
-            <p className="text-[13px] leading-relaxed">{longTermHint((result.window.endTime - result.window.startTime) / 86_400_000)}</p>
+            <p className="text-[13px] leading-relaxed">{longTermHint((result.window.endTime - result.window.startTime) / 86_400_000 - (result.window.gapDays ?? 0))}</p>
             <p className="mt-2 text-[11px] leading-relaxed text-mute">
               Знайдено {hiddenByLongTerm} стратегій, але жодна не пройшла всі умови: історія ≥ 12 міс, прибуток за останні 12 міс і в кожному з двох півріч,
               ≥ 20 угод за рік, прибуток за все вікно та на Out-of-Sample (≥ 8 угод). Розгорніть ▸ рядок після вимкнення фільтра, щоб побачити, яка умова не виконана.
