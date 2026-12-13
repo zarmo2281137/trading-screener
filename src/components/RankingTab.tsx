@@ -1,10 +1,11 @@
 'use client';
-import React, { useState } from 'react';
-import type { Metrics, RankCriterion, StrategyResult } from '@/lib/types';
+import React, { useMemo, useState } from 'react';
+import type { Metrics, RankCriterion, StrategyParams, StrategyResult } from '@/lib/types';
+import { CLASSIC_INFO, CONCEPT_INFO, CONCEPT_ORDER, conceptOf } from '@/lib/engine/classic';
 import { fmtDuration } from '@/lib/time';
 import { LongTermVerdict, longTermHint, monthlyR } from '@/lib/engine/longterm';
 import { useStore } from './store';
-import { Empty, RankBadge, Sparkline, StyleBadge, backtestLabel, fmtPF, fmtPct, fmtRn, signClass } from './ui';
+import { ConceptBadge, Empty, RankBadge, Sparkline, StyleBadge, backtestLabel, fmtPF, fmtPct, fmtRn, signClass } from './ui';
 
 const CRITERIA: { v: RankCriterion; l: string }[] = [
   { v: 'composite', l: 'Composite Score' },
@@ -82,19 +83,44 @@ export function MonthlyGrid({ trades }: { trades: { exitTime: number; r: number 
   );
 }
 
+/** Параметри, що мають сенс для концепції стратегії (класичним не показуємо SMC-поля) */
+const SMC_ONLY = new Set(['trigger', 'entry', 'requireSweep', 'sweepLookback', 'usePremiumDiscount', 'entryLevel', 'slBufferAtr', 'tpMode', 'minRR', 'orderExpiryBars']);
+function paramRows(p: StrategyParams): [string, unknown][] {
+  const rows: [string, unknown][] = [];
+  for (const [k, v] of Object.entries(p)) {
+    if (p.classic && SMC_ONLY.has(k)) continue;
+    if (k === 'classic' && p.classic) {
+      const c = p.classic;
+      rows.push(['classic.kind', c.kind], ['classic.a / b', `${c.a} / ${c.b}`], ['classic.ema200', c.ema200], ['classic.slAtr', CLASSIC_INFO[c.kind].structuralSl ? 'за патерном' : c.slAtr], ['classic.exit', c.exit]);
+      continue;
+    }
+    if (k === 'rr' && p.classic?.exit === 'SIGNAL') continue;
+    rows.push([k, v]);
+  }
+  return rows;
+}
+const fmtVal = (v: unknown) => (Array.isArray(v) ? v.join(',') : v && typeof v === 'object' ? ('slAtr' in v ? `SL ${(v as { slAtr: number }).slAtr}×ATR` : JSON.stringify(v)) : String(v));
+
 function Detail({ s, v }: { s: StrategyResult; v?: LongTermVerdict }) {
+  const c = conceptOf(s.params), ci = CONCEPT_INFO[c];
+  const base = paramRows(s.baseParams);
   return (
     <div className="grid grid-cols-1 gap-2 bg-bg/60 p-2 lg:grid-cols-3">
+      <div className="card p-2 lg:col-span-3">
+        <div className="flex items-center gap-2"><ConceptBadge concept={c} label={ci.short} /><span className="text-[11px] font-semibold">{s.params.classic ? CLASSIC_INFO[s.params.classic.kind].title : ci.title}</span></div>
+        <p className="mt-1 text-[11px] leading-snug text-mute">{s.params.classic ? CLASSIC_INFO[s.params.classic.kind].rules : ci.idea} Вхід: {s.params.classic ? 'ринковий, на відкритті наступної свічки після сигналу.' : 'лімітний ордер від зони.'}</p>
+      </div>
       {v && <VerdictCard v={v} />}
       <div className="card p-2">
         <div className="mb-1 text-[10px] font-medium uppercase text-mute">Параметри</div>
         <div className="num grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-          {Object.entries(s.params).map(([k, v]) => {
-            const changed = JSON.stringify((s.baseParams as unknown as Record<string, unknown>)[k]) !== JSON.stringify(v);
+          {paramRows(s.params).map(([k, val]) => {
+            const b = base.find((r) => r[0] === k);
+            const changed = !b || JSON.stringify(b[1]) !== JSON.stringify(val);
             return (
               <React.Fragment key={k}>
                 <span className="text-mute">{k}</span>
-                <span className={changed ? 'text-warn' : ''}>{Array.isArray(v) ? v.join(',') : String(v)}</span>
+                <span className={changed ? 'text-warn' : ''}>{fmtVal(val)}</span>
               </React.Fragment>
             );
           })}
@@ -114,7 +140,7 @@ function Detail({ s, v }: { s: StrategyResult; v?: LongTermVerdict }) {
               {s.modulationLog.map((l, i) => (
                 <tr key={i} className="border-t border-line">
                   <td className="td">{String(l.param)}</td>
-                  <td className="td num">{String(l.from)} → {String(l.to)}</td>
+                  <td className="td num">{fmtVal(l.from)} → {fmtVal(l.to)}</td>
                   <td className="td num">{l.before.expectancyR.toFixed(2)}→{l.after.expectancyR.toFixed(2)}</td>
                   <td className="td num">{fmtPF(l.before.profitFactor)}→{fmtPF(l.after.profitFactor)}</td>
                   <td className="td num">{l.before.trades}→{l.after.trades}</td>
@@ -132,13 +158,40 @@ function Detail({ s, v }: { s: StrategyResult; v?: LongTermVerdict }) {
 }
 
 export default function RankingTab() {
-  const { ranked, selected, selectStrategy, criterion, setCriterion, result, run, running, settings, setSettings, styleFilter, longTermOnly, setLongTermOnly, verdicts, hiddenByLongTerm } = useStore();
+  const { ranked, selected, selectStrategy, criterion, setCriterion, result, run, running, settings, setSettings, styleFilter, conceptFilter, setConceptFilter, longTermOnly, setLongTermOnly, verdicts, hiddenByLongTerm, setSection } = useStore();
   const [open, setOpen] = useState<string | null>(null);
+  const counts = useMemo(() => {
+    const m = new Map<string, { all: number; pass: number }>([['ALL', { all: 0, pass: 0 }]]);
+    for (const s of result?.strategies ?? []) {
+      if (styleFilter !== 'ALL' && s.params.style !== styleFilter) continue;
+      const pass = !!verdicts.get(s.id)?.pass;
+      for (const k of ['ALL', conceptOf(s.params)]) {
+        const a = m.get(k) ?? { all: 0, pass: 0 };
+        a.all++; if (pass) a.pass++;
+        m.set(k, a);
+      }
+    }
+    return m;
+  }, [result, verdicts, styleFilter]);
   if (!result) return <Empty><div>{running ? 'Виконується пошук стратегій…' : <><div className="mb-2">Рейтинг порожній — запустіть цикл.</div><button className="btn btn-primary" onClick={run}>Запустити цикл</button></>}</div></Empty>;
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5">
         <span className="num text-[11px] text-lime">{backtestLabel(result.window, settings.isSplit)}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-1.5" role="tablist" aria-label="Концепція">
+        <span className="lbl mr-1">Концепція</span>
+        {(['ALL', ...CONCEPT_ORDER] as const).map((c) => {
+          const on = conceptFilter === c, n = counts.get(c) ?? { all: 0, pass: 0 };
+          return (
+            <button key={c} role="tab" aria-selected={on} onClick={() => setConceptFilter(c)}
+              title={c === 'ALL' ? 'Усі концепції' : CONCEPT_INFO[c].idea}
+              className={`border px-2 py-0.5 text-[11px] transition-colors ${on ? 'border-lime bg-lime/10 text-lime' : 'border-line text-mute hover:text-ink'}`}>
+              {c === 'ALL' ? 'Усі' : CONCEPT_INFO[c].short} <span className="num text-[10px]">{longTermOnly ? n.pass : n.all}</span>
+            </button>
+          );
+        })}
+        <button className="ml-auto text-[10px] text-mute underline-offset-2 hover:text-ink hover:underline" onClick={() => setSection('library')}>Що означає кожна концепція →</button>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-1.5">
         <span className="lbl">Критерій сортування</span>
@@ -155,7 +208,7 @@ export default function RankingTab() {
       {ranked.length === 0 && longTermOnly && hiddenByLongTerm > 0 ? (
         <div className="flex flex-1 items-start justify-center p-5">
           <div className="clip-corner max-w-[620px] border border-lime/30 bg-panel2 p-5">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-warn">Немає стратегій, прибуткових понад рік</div>
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-warn">Немає стратегій, прибуткових понад рік{conceptFilter !== 'ALL' ? ` · ${CONCEPT_INFO[conceptFilter].title}` : ''}</div>
             <p className="text-[13px] leading-relaxed">{longTermHint((result.window.endTime - result.window.startTime) / 86_400_000)}</p>
             <p className="mt-2 text-[11px] leading-relaxed text-mute">
               Знайдено {hiddenByLongTerm} стратегій, але жодна не пройшла всі умови: історія ≥ 12 міс, прибуток за останні 12 міс і в кожному з двох півріч,
@@ -164,13 +217,14 @@ export default function RankingTab() {
             <p className="num mt-2 text-[10px] text-mute">{backtestLabel(result.window, settings.isSplit)}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {settings.backtestMonths !== null && settings.backtestMonths < 18 && <button className="btn btn-primary" onClick={() => setSettings({ backtestMonths: 18 })}>Перейти на 18 міс</button>}
+              {conceptFilter !== 'ALL' && (counts.get('ALL')?.pass ?? 0) > 0 && <button className="btn btn-primary" onClick={() => setConceptFilter('ALL')}>Усі концепції ({counts.get('ALL')?.pass})</button>}
               <button className="btn" onClick={() => setLongTermOnly(false)}>Показати всі знайдені (без фільтра)</button>
             </div>
           </div>
         </div>
       ) : ranked.length === 0 ? (
         result.strategies.length > 0 ? (
-          <Empty>Для стилю «{styleFilter}» стратегій немає. Оберіть «Усі» або інший стиль.</Empty>
+          <Empty>Для {conceptFilter !== 'ALL' ? `концепції «${CONCEPT_INFO[conceptFilter].title}» і ` : ''}стилю «{styleFilter}» стратегій немає. Оберіть «Усі».</Empty>
         ) : (
           <div className="flex flex-1 items-start justify-center p-5">
             <div className="clip-corner max-w-[560px] border border-lime/30 bg-panel2 p-5">
@@ -191,7 +245,7 @@ export default function RankingTab() {
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="th w-5" /><th className="th">#</th><th className="th">Стратегія</th><th className="th">Стиль</th>
+                <th className="th w-5" /><th className="th">#</th><th className="th">Стратегія</th><th className="th">Концепція</th><th className="th">Стиль</th>
                 <th className="th text-right">Угод</th><th className="th text-right">Win Rate</th><th className="th text-right">PF</th>
                 <th className="th text-right">Expect. R</th><th className="th text-right">Net %</th><th className="th text-right">Max DD</th>
                 <th className="th text-right">Сер. утрим.</th><th className="th text-right">Composite</th><th className="th text-right">OOS конс.</th>
@@ -207,6 +261,7 @@ export default function RankingTab() {
                       <td className="td"><button className="text-mute hover:text-ink" onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : s.id); }}>{isOpen ? '▾' : '▸'}</button></td>
                       <td className="td"><RankBadge rank={s.rank} /></td>
                       <td className="td max-w-[300px] truncate" title={s.name}>{s.name}</td>
+                      <td className="td"><ConceptBadge concept={conceptOf(s.params)} label={CONCEPT_INFO[conceptOf(s.params)].short} /></td>
                       <td className="td"><StyleBadge style={s.params.style} /></td>
                       <td className="td num text-right">{m.trades}</td>
                       <td className="td num text-right">{fmtPct(m.winRate * 100, 1)}</td>
@@ -222,7 +277,7 @@ export default function RankingTab() {
                       <td className={`td ${v?.pass ? 'text-bull' : 'text-bear'}`} title={v?.checks.filter((c) => !c.pass).map((c) => `✗ ${c.label}: ${c.value}`).join('\n') || 'Усі умови виконані'}>{v?.pass ? '✓' : '✗'}</td>
                       <td className="td"><Sparkline values={m.equity.map((e) => e.value)} /></td>
                     </tr>
-                    {isOpen && <tr><td colSpan={17} className="p-0"><Detail s={s} v={v} /></td></tr>}
+                    {isOpen && <tr><td colSpan={18} className="p-0"><Detail s={s} v={v} /></td></tr>}
                   </React.Fragment>
                 );
               })}

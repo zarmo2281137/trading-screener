@@ -2,8 +2,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   Bar, DetectorResult, InstrumentProfile, NewsEvent, NewsMode, PipelineProgress, PipelineResult, PipelineSettings,
-  RankCriterion, StrategyResult, Timeframe, Trade, TradeStyle,
+  Concept, RankCriterion, StrategyResult, Timeframe, Trade, TradeStyle,
 } from '@/lib/types';
+import { conceptOf } from '@/lib/engine/classic';
 import { BASE_SYMBOLS, INSTRUMENTS, STYLES_FOR_TF, TF_MS, calibrateProfile, getInstrument } from '@/lib/instruments';
 import { fetchReal } from '@/lib/data/realData';
 import { parseCalendarJson } from '@/lib/calendar/calendar';
@@ -64,7 +65,8 @@ export function sanitizeSettings(s: Settings): Settings {
   };
 }
 
-export type Section = 'chart' | 'daily' | 'research' | 'ranking' | 'trades' | 'calendar' | 'risk' | 'scan';
+export type Section = 'chart' | 'daily' | 'research' | 'ranking' | 'library' | 'trades' | 'calendar' | 'risk' | 'scan';
+export type ConceptFilter = 'ALL' | Concept;
 export const BACKTEST_OPTIONS: { v: number | null; l: string }[] = [
   { v: 3, l: '3 міс' }, { v: 6, l: '6 міс' }, { v: 12, l: '12 міс' }, { v: 18, l: '18 міс' }, { v: 24, l: '24 міс' }, { v: null, l: 'Уся історія' },
 ];
@@ -84,6 +86,8 @@ interface Store {
   section: Section; setSection: (s: Section) => void;
   notice: string | null; setNotice: (s: string | null) => void;
   styleFilter: StyleFilter; setStyleFilter: (s: StyleFilter) => void;
+  /** Фільтр рейтингу за концепцією (SMC, тренд, пробій…) — лише відображення, на пошук не впливає */
+  conceptFilter: ConceptFilter; setConceptFilter: (c: ConceptFilter) => void;
   layers: Layers; setLayers: (l: Layers) => void;
   tradeMode: TradeMode; setTradeMode: (m: TradeMode) => void;
   tradeFilter: TradeFilter; setTradeFilter: (f: TradeFilter) => void;
@@ -127,6 +131,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [section, setSection] = useState<Section>('chart');
   const [notice, setNotice] = useState<string | null>(null);
   const [styleFilter, setStyleFilter] = useState<StyleFilter>('ALL');
+  const [conceptFilter, setConceptFilter] = useState<ConceptFilter>('ALL');
   const [layers, setLayers] = useState<Layers>(DEFAULT_LAYERS);
   const [tradeMode, setTradeMode] = useState<TradeMode>('selected');
   const [tradeFilter, setTradeFilter] = useState<TradeFilter>({ kind: 'all', n: 20 });
@@ -290,11 +295,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [result]);
   const { ranked, hiddenByLongTerm } = useMemo(() => {
     if (!result) return { ranked: [] as StrategyResult[], hiddenByLongTerm: 0 };
-    const byStyle = result.strategies.filter((s) => styleFilter === 'ALL' || s.params.style === styleFilter);
+    const byStyle = result.strategies.filter((s) => (styleFilter === 'ALL' || s.params.style === styleFilter) && (conceptFilter === 'ALL' || conceptOf(s.params) === conceptFilter));
     const list = longTermOnly ? byStyle.filter((s) => verdicts.get(s.id)?.pass) : byStyle;
     // ранги перераховуються після фільтра: #1 — найкраща серед показаних
     return { ranked: rankStrategies(list, criterion), hiddenByLongTerm: byStyle.length - list.length };
-  }, [result, criterion, styleFilter, longTermOnly, verdicts]);
+  }, [result, criterion, styleFilter, conceptFilter, longTermOnly, verdicts]);
   const selected = useMemo(() => ranked.find((s) => s.id === selectedId) ?? ranked[0] ?? null, [ranked, selectedId]);
   // якщо фільтр сховав обрану стратегію — скидаємо обрану угоду, щоб вона не «висіла» від іншої стратегії
   const prevSelRef = useRef<string | null>(null);
@@ -322,7 +327,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setSettings = useCallback((p: Partial<Settings>) => setSettingsRaw((s) => ({ ...s, ...p })), []);
 
   const value: Store = {
-    symbol, setSymbol, tf, setTf, symbols, importCsv, calendar, importCalendar, dataError, section, setSection, notice, setNotice, styleFilter, setStyleFilter, layers, setLayers,
+    symbol, setSymbol, tf, setTf, symbols, importCsv, calendar, importCalendar, dataError, section, setSection, notice, setNotice, styleFilter, setStyleFilter, conceptFilter, setConceptFilter, layers, setLayers,
     tradeMode, setTradeMode, tradeFilter, setTradeFilter, settings, setSettings, criterion, setCriterion,
     data, loading, det, result, running, ranked, longTermOnly, setLongTermOnly, verdicts, hiddenByLongTerm, selected, selectStrategy, selectedTradeId, selectTrade, focus, focusRange, run,
   };

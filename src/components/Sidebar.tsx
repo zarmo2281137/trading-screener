@@ -3,18 +3,27 @@ import React, { useEffect, useState } from 'react';
 import { INSTRUMENTS, getInstrument } from '@/lib/instruments';
 import { fetchReal } from '@/lib/data/realData';
 import { effectiveStyles, Section, useProgress, useStore } from './store';
-import { IconCal, IconChart, IconChevron, IconFlask, IconList, IconPlay, IconRank, IconShield, IconSun } from './Icons';
+import { IconBook, IconCal, IconChart, IconChevron, IconFlask, IconList, IconPlay, IconRank, IconShield, IconSun } from './Icons';
 import { fmtPct } from './ui';
 
-const NAV: { id: Section; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'chart', label: 'Графік', icon: IconChart },
-  { id: 'daily', label: 'Аналіз дня', icon: IconSun },
-  { id: 'research', label: 'Research & Discovery', icon: IconFlask },
-  { id: 'ranking', label: 'Рейтинг стратегій', icon: IconRank },
-  { id: 'trades', label: 'Попередні угоди', icon: IconList },
-  { id: 'calendar', label: 'Економічний календар', icon: IconCal },
-  { id: 'risk', label: 'Ризик та експорт', icon: IconShield },
-  { id: 'scan', label: 'Скан за період', icon: IconPlay },
+type NavItem = { id: Section; label: string; icon: React.ComponentType<{ className?: string }> };
+/** Навігація згрупована за задачами: що з ринком → які стратегії працюють → інструменти дослідження */
+const NAV: { group: string; items: NavItem[] }[] = [
+  { group: 'Ринок', items: [
+    { id: 'chart', label: 'Графік', icon: IconChart },
+    { id: 'daily', label: 'Аналіз дня', icon: IconSun },
+    { id: 'calendar', label: 'Економічний календар', icon: IconCal },
+  ] },
+  { group: 'Стратегії', items: [
+    { id: 'ranking', label: 'Рейтинг стратегій', icon: IconRank },
+    { id: 'library', label: 'Довідник стратегій', icon: IconBook },
+    { id: 'scan', label: 'Скан усіх активів', icon: IconPlay },
+    { id: 'trades', label: 'Угоди стратегії', icon: IconList },
+  ] },
+  { group: 'Дослідження', items: [
+    { id: 'research', label: 'Research ринку', icon: IconFlask },
+    { id: 'risk', label: 'Ризик та експорт', icon: IconShield },
+  ] },
 ];
 
 const STAGE_LABEL: Record<string, string> = {
@@ -79,24 +88,29 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
         {!collapsed && (
           <div className="leading-none">
             <div className="text-[15px] font-bold tracking-[0.14em]">FX SMC <span className="text-lime">LAB</span></div>
-            <div className="mt-1 text-[9px] uppercase tracking-[0.2em] text-mute">SMC / ICT дослідження</div>
+            <div className="mt-1 text-[9px] uppercase tracking-[0.2em] text-mute">SMC · тренд · пробій · PA</div>
           </div>
         )}
       </div>
 
       {/* навігація */}
-      <nav className="shrink-0 py-2" aria-label="Розділи">
-        {NAV.map((n) => {
+      <nav className="shrink-0 py-1" aria-label="Розділи">
+        {NAV.map((g) => (
+          <div key={g.group} className={collapsed ? 'border-t border-line/60 first:border-t-0' : ''}>
+            {!collapsed && <div className="lbl px-4 pb-0.5 pt-2">{g.group}</div>}
+            {g.items.map((n) => {
           const on = st.section === n.id;
           return (
             <button key={n.id} onClick={() => st.setSection(n.id)} title={n.label} aria-current={on ? 'page' : undefined}
-              className={`group relative flex w-full items-center text-left text-[12px] font-medium transition-all duration-150 ${collapsed ? 'h-10 justify-center' : 'h-9 gap-3 px-4'} ${on ? 'bg-lime/10 text-lime' : 'text-mute hover:bg-panel2 hover:text-ink'}`}>
+              className={`group relative flex w-full items-center text-left text-[12px] font-medium transition-all duration-150 ${collapsed ? 'h-10 justify-center' : 'h-8 gap-3 px-4'} ${on ? 'bg-lime/10 text-lime' : 'text-mute hover:bg-panel2 hover:text-ink'}`}>
               {on && <span className="absolute inset-y-0 left-0 w-[3px] bg-lime shadow-[0_0_12px_#C6FF3D]" />}
               <n.icon className={on ? 'text-lime' : 'text-mute group-hover:text-ink'} />
               {!collapsed && <span className="truncate">{n.label}</span>}
             </button>
           );
-        })}
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* інструменти */}

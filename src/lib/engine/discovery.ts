@@ -1,5 +1,5 @@
 import type {
-  Bar, InstrumentProfile, Metrics, ModulationStep, NewsEvent, PipelineProgress, PipelineResult, PipelineSettings,
+  Bar, ClassicKind, Concept, InstrumentProfile, Metrics, ModulationStep, NewsEvent, PipelineProgress, PipelineResult, PipelineSettings,
   Session, StrategyParams, StrategyResult, Timeframe, Trade, TradeStyle,
 } from '../types';
 import { MIN_TRADES, STYLES_FOR_TF, TF_MS } from '../instruments';
@@ -9,6 +9,7 @@ import { BacktestContext, runBacktest } from './backtest';
 import { compositeScore, computeMetrics, oosConsistency, rankStrategies, smallSamplePenalty } from './metrics';
 import { runResearch } from './research';
 import { hashString } from '../rng';
+import { CLASSIC_INFO, CONCEPT_ORDER, classicName, conceptOf } from './classic';
 
 /**
  * Конвеєр: Research → Discovery → Modulation → Ranking.
@@ -56,6 +57,7 @@ export function defaultParams(style: TradeStyle, tf: Timeframe, s: Pick<Pipeline
 }
 
 export function strategyName(p: StrategyParams): string {
+  if (conceptOf(p) !== 'SMC' && p.classic) return classicName(p);
   const kz = p.style === 'Intraday' ? (p.killzones === 'ANY' ? 'Any session' : p.killzones.map((k) => ({ ASIA: 'Asia', LONDON: 'LO', NY_AM: 'NY AM', NY_PM: 'NY PM' })[k]).join('/')) : 'HTF swing';
   const tp = p.tpMode === 'RR' ? `${p.rr}R` : `Liq ≥${p.minRR}R`;
   return [`${p.trigger} → ${p.entry}${p.entry === 'OTE' ? ' 0.705' : ''}`, p.requireSweep ? 'Sweep' : null, p.useHtfBias ? 'HTF Bias' : null, kz, tp]
@@ -80,6 +82,34 @@ function* candidateGrid(style: TradeStyle, base: StrategyParams): Generator<Stra
             for (const tp of tps)
               for (const usePremiumDiscount of pds)
                 yield { ...base, trigger, entry, requireSweep, useHtfBias, killzones, ...tp, usePremiumDiscount };
+}
+
+/**
+ * Класичні стратегії (тренд, пробій, mean reversion, price action).
+ * Варіанти довжин — загальновживані «книжкові» значення (CLASSIC_INFO.variants), не підібрані під дані.
+ * Перебираються лише фільтри (EMA200, HTF Bias, сесії) та спосіб виходу — як і для SMC.
+ */
+function* classicGrid(style: TradeStyle, base: StrategyParams, sessions: boolean, concepts: Set<Concept>): Generator<StrategyParams> {
+  const kzs: (Session[] | 'ANY')[] = style === 'Intraday' && sessions ? ['ANY', ['LONDON', 'NY_AM']] : ['ANY'];
+  for (const kind of Object.keys(CLASSIC_INFO) as ClassicKind[]) {
+    const info = CLASSIC_INFO[kind];
+    if (!concepts.has(info.concept) || !info.styles.includes(style)) continue;
+    if (info.needsSessions && !sessions) continue;
+    const exits: { exit: 'RR' | 'SIGNAL'; rr: number }[] = info.structuralSl
+      ? [{ exit: 'RR', rr: 1.5 }, { exit: 'RR', rr: 2 }, { exit: 'RR', rr: 3 }]
+      : info.concept === 'MEANREV'
+        ? [{ exit: 'SIGNAL', rr: 2 }, { exit: 'RR', rr: 1 }, { exit: 'RR', rr: 1.5 }]
+        : [{ exit: 'SIGNAL', rr: 2 }, { exit: 'RR', rr: 2 }, { exit: 'RR', rr: 3 }];
+    for (const [a, b] of info.variants)
+      for (const ema200 of info.builtInFilter ? [false] : [false, true])
+        for (const useHtfBias of [false, true])
+          for (const killzones of info.needsSessions ? ['ANY' as const] : kzs)
+            for (const ex of exits)
+              yield {
+                ...base, concept: info.concept, classic: { kind, a, b, ema200, slAtr: info.slAtr, exit: ex.exit },
+                requireSweep: false, usePremiumDiscount: false, useHtfBias, killzones, tpMode: 'RR', rr: ex.rr, minRR: Math.min(ex.rr, 1),
+              };
+  }
 }
 
 interface Evaluated { params: StrategyParams; trades: Trade[]; m: Metrics; score: number }
@@ -127,7 +157,12 @@ export function runPipeline(input: PipelineInput, onProgress: (p: PipelineProgre
   const styles = settings.styles.filter((s) => STYLES_FOR_TF[tf].includes(s));
   const evaluated: Evaluated[] = [];
   let tested = 0;
-  const grids = styles.map((style) => [...candidateGrid(style, defaultParams(style, tf, settings))]);
+  const concepts = new Set<Concept>(settings.concepts ?? CONCEPT_ORDER);
+  const sessions = step <= 3_600_000;
+  const grids = styles.map((style) => {
+    const base = defaultParams(style, tf, settings);
+    return [...(concepts.has('SMC') ? candidateGrid(style, base) : []), ...classicGrid(style, base, sessions, concepts)];
+  });
   const total = grids.reduce((s, g) => s + g.length, 0);
   for (const grid of grids) {
     for (const p of grid) {
@@ -143,16 +178,21 @@ export function runPipeline(input: PipelineInput, onProgress: (p: PipelineProgre
     }
   }
   evaluated.sort((a, b) => b.score - a.score);
-  // різноманітність: не більше 2 кандидатів з однаковою парою trigger+entry+style
+  // різноманітність: не більше 2 кандидатів на сімейство (SMC: style+trigger+entry; класика: style+kind);
+  // ліміт модуляції — окремо на кожну концепцію (SMC: maxCandidates, інші: половина), щоб жодна родина не витіснила решту
   const picked: Evaluated[] = [];
   const famCount = new Map<string, number>();
+  const conceptCount = new Map<Concept, number>();
   for (const e of evaluated) {
-    const fam = `${e.params.style}|${e.params.trigger}|${e.params.entry}`;
+    const c0 = conceptOf(e.params);
+    const lim = c0 === 'SMC' ? settings.maxCandidates : Math.max(2, Math.ceil(settings.maxCandidates / 2));
+    if ((conceptCount.get(c0) ?? 0) >= lim) continue;
+    const fam = e.params.classic ? `${e.params.style}|${e.params.classic.kind}` : `${e.params.style}|${e.params.trigger}|${e.params.entry}`;
     const c = famCount.get(fam) ?? 0;
     if (c >= 2) continue;
     famCount.set(fam, c + 1);
+    conceptCount.set(c0, (conceptCount.get(c0) ?? 0) + 1);
     picked.push(e);
-    if (picked.length >= settings.maxCandidates) break;
   }
 
   // ---------- 3. Modulation (лише IS) ----------
@@ -200,7 +240,15 @@ export function modulate(ctx: BacktestContext, cand: Evaluated, start: number, s
   const minIS = Math.ceil(MIN_TRADES[cur.style] * 0.7);
   const snap = (m: Metrics, s: number) => ({ expectancyR: m.expectancyR, profitFactor: m.profitFactor, trades: m.trades, score: s });
 
-  const space: [keyof StrategyParams, unknown[]][] = [
+  const C = cur.classic;
+  const space: [keyof StrategyParams, unknown[]][] = C ? [
+    // класика: розмір стопу (лише ATR-стоп), ціль, керування позицією; правила входу не змінюються
+    ...(CLASSIC_INFO[C.kind].structuralSl ? [] : [['classic', [1, 1.5, 2, 3].map((k) => ({ ...C, slAtr: k }))] as [keyof StrategyParams, unknown[]]]),
+    ...(C.exit === 'RR' ? [['rr', [1, 1.5, 2, 2.5, 3, 4]] as [keyof StrategyParams, unknown[]]] : []),
+    ['partialAtR', [null, 1, 1.5, 2]],
+    ['breakevenAtR', [null, 1, 1.5]],
+    ['trailAtr', [null, 1.5, 3]],
+  ] : [
     ['entryLevel', ['PROXIMAL', 'MID']],
     ['slBufferAtr', [0.1, 0.25, 0.5]],
     cur.tpMode === 'RR' ? ['rr', [1.5, 2, 2.5, 3, 4]] : ['minRR', [1.5, 2, 3]],
@@ -217,8 +265,8 @@ export function modulate(ctx: BacktestContext, cand: Evaluated, start: number, s
     for (const [key, values] of space) {
       let bestP: StrategyParams | null = null, bestM: Metrics | null = null, bestS = -Infinity, bestV: unknown;
       for (const v of values) {
-        if (v === cur[key]) continue;
-        if (key === 'trailAtr' && v !== null && cur.partialAtR === null) continue;
+        if (v === cur[key] || (key === 'classic' && JSON.stringify(v) === JSON.stringify(cur[key]))) continue;
+        if (key === 'trailAtr' && v !== null && cur.partialAtR === null && !C) continue;
         const p = { ...cur, [key]: v } as StrategyParams;
         const tr = runBacktest(ctx, p, start, split - 1);
         if (tr.length < minIS) continue;

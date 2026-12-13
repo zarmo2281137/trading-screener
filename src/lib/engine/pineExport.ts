@@ -80,7 +80,7 @@ export function buildPineScript(inp: PineExportInput): string {
   const trades: Trade[] = strategy ? strategy.trades.slice(-PINE_LIMITS.trades) : [];
   for (const t of trades) {
     const r = Math.abs(t.r) < 0.1 ? 'BE' : `${t.r > 0 ? '+' : ''}${t.r.toFixed(1)}R`;
-    const tip = `#${t.id} ${t.dir === 1 ? 'LONG' : 'SHORT'} ${t.sample} · ${t.trigger.type}/${t.trigger.zoneKind} · entry ${p(t.entry)} SL ${p(t.sl)} TP ${p(t.tp)} · ${t.exits.map((e) => e.reason).join('+')} ${r}`;
+    const tip = `#${t.id} ${t.dir === 1 ? 'LONG' : 'SHORT'} ${t.sample} · ${t.trigger.type}/${t.trigger.zoneKind} · entry ${p(t.entry)} SL ${p(t.sl)} TP ${t.noTarget ? 'за сигналом' : p(t.tp)} · ${t.exits.map((e) => e.reason).join('+')} ${r}`;
     tradeLines.push(`    fTrade(${t0(t.entryTime)}, ${t0(Math.max(t.exitTime, t.entryTime))}, ${p(t.entry)}, ${p(t.sl)}, ${p(t.tp)}, ${t.dir}, ${str(r)}, ${str(tip)})`);
   }
 

@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { Timeframe } from '@/lib/types';
+import type { Concept, Timeframe } from '@/lib/types';
+import { CONCEPT_INFO, CONCEPT_ORDER, conceptOf } from '@/lib/engine/classic';
 import { INSTRUMENTS, STYLES_FOR_TF, getInstrument } from '@/lib/instruments';
 import { fetchReal } from '@/lib/data/realData';
 import { PipelineClient } from '@/workers/protocol';
@@ -8,6 +9,7 @@ import { downloadText } from '@/lib/engine/export';
 import { periodEnd, periodStats, PeriodStats, WR_PERIODS } from '@/lib/engine/period';
 import { longTermHint, longTermVerdict } from '@/lib/engine/longterm';
 import { useStore } from './store';
+import { ConceptBadge } from './ui';
 
 /**
  * Скан: усі інструменти × обрані ТФ на РЕАЛЬНИХ даних (Yahoo) за вказаний період і ризик на угоду.
@@ -23,6 +25,8 @@ interface Row {
   end: number; tr: [number, number][];
   /** Початок вікна бектесту (немає у сканах, збережених до фільтра «понад рік») */
   start?: number;
+  /** Концепція стратегії (немає у старих сканах — тоді SMC) */
+  concept?: Concept;
 }
 interface ViewRow extends Row { p: PeriodStats; lt: ReturnType<typeof longTermVerdict> }
 const STORE_KEY = 'fx-smc-lab:scan:v1';
@@ -56,6 +60,7 @@ export default function ScanTab() {
   const [minWr, setMinWr] = useState(0);
   const [minPn, setMinPn] = useState(5);
   const [bestPerSymbol, setBestPerSymbol] = useState(false);
+  const [concept, setConcept] = useState<'ALL' | Concept>('ALL');
   const [savedAt, setSavedAt] = useState<number | null>(null);
   useEffect(() => {
     try {
@@ -97,7 +102,7 @@ export default function ScanTab() {
         });
         for (const s of res.strategies) {
           acc.push({
-            key: `${symbol}|${tf}|${s.id}`, symbol, tf, name: s.name, style: s.params.style, n: s.metrics.trades, wr: s.metrics.winRate,
+            key: `${symbol}|${tf}|${s.id}`, symbol, tf, name: s.name, style: s.params.style, concept: conceptOf(s.params), n: s.metrics.trades, wr: s.metrics.winRate,
             pf: s.metrics.profitFactor, e: s.metrics.expectancyR, net: s.metrics.netProfitPct, dd: s.metrics.maxDrawdownPct, score: s.compositeScore,
             oosN: s.oosMetrics.trades, oosE: s.oosMetrics.expectancyR, oosNet: s.oosMetrics.netProfitPct, isE: s.isMetrics.expectancyR,
             start: res.window.startTime, end: periodEnd(res.window.endTime, s.trades), tr: s.trades.map((t) => [t.exitTime, +t.r.toFixed(4)] as [number, number]),
@@ -127,6 +132,7 @@ export default function ScanTab() {
       const tr = x.tr.map(([exitTime, rr]) => ({ exitTime, r: rr }));
       return { ...x, p: periodStats(tr, x.end, wrDays), lt: longTermVerdict(tr, { startTime: x.start ?? x.end - months * 30.4375 * 86_400_000, endTime: x.end }, { trades: x.oosN, expectancyR: x.oosE }) };
     });
+    if (concept !== 'ALL') r = r.filter((x) => (x.concept ?? 'SMC') === concept);
     if (onlyLongTerm) r = r.filter((x) => x.lt.pass);
     if (onlyOos) r = r.filter((x) => x.isE > 0 && x.oosE > 0 && x.oosN >= 8);
     r = r.filter((x) => x.p.trades >= minPn && x.p.winRate * 100 >= minWr);
@@ -138,16 +144,16 @@ export default function ScanTab() {
       r = r.filter((x) => (seen.has(x.symbol) ? false : (seen.add(x.symbol), true)));
     }
     return r;
-  }, [rows, months, sort, onlyOos, onlyLongTerm, wrDays, minWr, minPn, bestPerSymbol]);
+  }, [rows, months, sort, concept, onlyOos, onlyLongTerm, wrDays, minWr, minPn, bestPerSymbol]);
   const maxSpan = useMemo(() => cover.reduce((m, c) => Math.max(m, c.days), 0), [cover]);
   const view = filtered.slice(0, top);
   const wrLabel = WR_PERIODS.find((p) => p.days === wrDays)?.label ?? '';
 
   const failed = cover.filter((c) => c.error);
-  const open = (r: Row) => { st.setSymbol(r.symbol); st.setTf(r.tf); st.setSection('ranking'); };
+  const open = (r: Row) => { st.setSymbol(r.symbol); st.setTf(r.tf); st.setConceptFilter(r.concept ?? 'SMC'); st.setSection('ranking'); };
   const csv = () => {
-    const head = `symbol,tf,style,strategy,trades,winrate,period_${wrDays ?? 'all'}d_trades,period_winrate,period_sumR,pf,expectancyR,net_pct,maxdd_pct,score,oos_trades,oos_expectancyR,oos_net_pct,r_12m,profitable_1y`;
-    const lines = view.map((r) => [r.symbol, r.tf, r.style, `"${r.name}"`, r.n, r.wr.toFixed(3), r.p.trades, r.p.winRate.toFixed(3), r.p.sumR.toFixed(2), f2(r.pf), r.e.toFixed(3), r.net.toFixed(2), r.dd.toFixed(2), r.score, r.oosN, r.oosE.toFixed(3), r.oosNet.toFixed(2), r.lt.last12.sumR.toFixed(2), r.lt.pass ? 1 : 0].join(','));
+    const head = `symbol,tf,concept,style,strategy,trades,winrate,period_${wrDays ?? 'all'}d_trades,period_winrate,period_sumR,pf,expectancyR,net_pct,maxdd_pct,score,oos_trades,oos_expectancyR,oos_net_pct,r_12m,profitable_1y`;
+    const lines = view.map((r) => [r.symbol, r.tf, r.concept ?? 'SMC', r.style, `"${r.name}"`, r.n, r.wr.toFixed(3), r.p.trades, r.p.winRate.toFixed(3), r.p.sumR.toFixed(2), f2(r.pf), r.e.toFixed(3), r.net.toFixed(2), r.dd.toFixed(2), r.score, r.oosN, r.oosE.toFixed(3), r.oosNet.toFixed(2), r.lt.last12.sumR.toFixed(2), r.lt.pass ? 1 : 0].join(','));
     downloadText(`scan-${months}m-risk${st.settings.riskPct}.csv`, [head, ...lines].join('\n'), 'text/csv');
   };
 
@@ -197,6 +203,12 @@ export default function ScanTab() {
           <label className="flex items-center gap-1" title="Вінрейт на 1–2 угодах нічого не означає"><span className="text-[10px] uppercase text-mute">Мін. угод за період</span>
             <input type="number" min={0} max={200} className="inp w-14" value={minPn} onChange={(e) => setMinPn(Math.max(0, +e.target.value || 0))} />
           </label>
+          <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Концепція</span>
+            <select className="inp" value={concept} onChange={(e) => setConcept(e.target.value as 'ALL' | Concept)}>
+              <option value="ALL">Усі</option>
+              {CONCEPT_ORDER.map((c) => <option key={c} value={c}>{CONCEPT_INFO[c].title}</option>)}
+            </select>
+          </label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={bestPerSymbol} onChange={(e) => setBestPerSymbol(e.target.checked)} />
             лише найкраща на інструмент</label>
           <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Сортувати за</span>
@@ -220,24 +232,24 @@ export default function ScanTab() {
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full border-collapse">
           <thead><tr>
-            <th className="th">#</th><th className="th">Інструмент</th><th className="th">ТФ</th><th className="th">Стратегія</th>
+            <th className="th">#</th><th className="th">Інструмент</th><th className="th">ТФ</th><th className="th">Концепція</th><th className="th">Стратегія</th>
             <th className="th text-right">Угод</th><th className="th text-right">Win %</th>
             <th className="th text-right text-lime" title="Угод, закритих за обраний період">Угод · {wrLabel}</th><th className="th text-right text-lime">WR · {wrLabel}</th><th className="th text-right" title="Сума R за період">R · {wrLabel}</th><th className="th text-right">PF</th><th className="th text-right">Exp. R</th>
             <th className="th text-right">Net %</th><th className="th text-right">Max DD</th><th className="th text-right">OOS угод</th><th className="th text-right">OOS Exp. R</th>
             <th className="th text-right">OOS Net %</th><th className="th text-right" title="Net R за останні 12 міс">R · 12 міс</th><th className="th text-right">Score</th>
           </tr></thead>
           <tbody>
-            {!rows.length && <tr><td colSpan={18} className="p-6 text-center text-mute">
+            {!rows.length && <tr><td colSpan={19} className="p-6 text-center text-mute">
               {running ? 'Триває скан…' : 'Натисніть «Запустити скан»: реальні дані Yahoo, усі інструменти, обрані ТФ, ризик і період зверху. Результати з’являтимуться по мірі проходження.'}
             </td></tr>}
-            {rows.length > 0 && !view.length && <tr><td colSpan={18} className="p-6 text-center text-mute">
+            {rows.length > 0 && !view.length && <tr><td colSpan={19} className="p-6 text-center text-mute">
               {onlyLongTerm && !rows.some((x) => longTermVerdict(x.tr.map(([exitTime, rr]) => ({ exitTime, r: rr })), { startTime: x.start ?? x.end - months * 30.4375 * 86_400_000, endTime: x.end }, { trades: x.oosN, expectancyR: x.oosE }).pass)
                 ? <><div className="mb-1 font-semibold text-warn">Немає стратегій, прибуткових понад рік</div><div className="mx-auto max-w-[640px]">{longTermHint(maxSpan || null)} Знайдено {rows.length} стратегій без цього фільтра — вимкніть «лише прибуткові понад рік», щоб їх переглянути.</div></>
                 : 'Немає стратегій, що пройшли фільтр. Зменште мін. WR / мін. угод за період або вимкніть додаткові фільтри.'}
             </td></tr>}
             {view.map((r, i) => (
               <tr key={r.key} onClick={() => open(r)} className="cursor-pointer border-t border-line hover:bg-panel2" title="Відкрити в рейтингу">
-                <td className="td num">{i + 1}</td><td className="td font-medium">{r.symbol}</td><td className="td num">{r.tf}</td><td className="td">{r.name}</td>
+                <td className="td num">{i + 1}</td><td className="td font-medium">{r.symbol}</td><td className="td num">{r.tf}</td><td className="td"><ConceptBadge concept={r.concept ?? 'SMC'} label={CONCEPT_INFO[r.concept ?? 'SMC'].short} /></td><td className="td">{r.name}</td>
                 <td className="td num text-right">{r.n}</td><td className="td num text-right">{(r.wr * 100).toFixed(0)}%</td>
                 <td className="td num text-right">{r.p.trades}</td>
                 <td className={`td num text-right font-semibold ${!r.p.trades ? 'text-mute' : r.p.winRate >= 0.5 ? 'text-bull' : r.p.winRate >= 0.35 ? 'text-warn' : 'text-bear'}`}>{r.p.trades ? `${(r.p.winRate * 100).toFixed(0)}%` : '—'}</td>

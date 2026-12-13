@@ -5,7 +5,7 @@ import { fmtDateTime, fmtDuration } from '@/lib/time';
 import { fmtRn, signClass } from './ui';
 
 const REASON: Record<string, string> = {
-  TP: 'Тейк-профіт', SL: 'Стоп-лосс', BE: 'Беззбиток', PARTIAL: 'Часткова фіксація', TIME: 'За часом', NEWS: 'Новини', TRAIL: 'Трейлінг', EOD: 'Кінець дня',
+  TP: 'Тейк-профіт', SL: 'Стоп-лосс', BE: 'Беззбиток', PARTIAL: 'Часткова фіксація', TIME: 'За часом', NEWS: 'Новини', TRAIL: 'Трейлінг', EOD: 'Кінець дня', SIGNAL: 'Сигнал виходу',
 };
 
 function Row({ k, v, cls = '' }: { k: string; v: React.ReactNode; cls?: string }) {
@@ -34,7 +34,7 @@ export default function TradeCard({ trade: t, strategy, profile, onClose }: { tr
       <Row k="Вихід (час)" v={fmtDateTime(t.exitTime)} />
       <Row k="Entry" v={t.entry.toFixed(d)} />
       <Row k="SL" v={t.sl.toFixed(d)} cls="text-bear" />
-      <Row k="TP" v={t.tp.toFixed(d)} cls="text-bull" />
+      <Row k="TP" v={t.noTarget ? 'без цілі (вихід за сигналом)' : t.tp.toFixed(d)} cls="text-bull" />
       <Row k="Partial" v={t.partialPrice !== null ? t.partialPrice.toFixed(d) : '—'} cls="text-warn" />
       <div className="my-1 border-t border-line pt-1 lbl">Виходи</div>
       {t.exits.map((e, i) => (
@@ -51,9 +51,9 @@ export default function TradeCard({ trade: t, strategy, profile, onClose }: { tr
       <Row k="Ночей (своп)" v={t.nights} />
       <Row k="Тривалість" v={`${fmtDuration(t.holdMs)} · ${t.holdBars} барів`} />
       <div className="my-1 border-t border-line" />
-      <Row k="Тригер" v={t.trigger.type} />
-      <Row k="Зона входу" v={t.trigger.zoneKind} />
-      <Row k="Sweep перед тригером" v={t.trigger.sweepId !== null ? 'так' : 'ні'} />
+      <Row k={t.trigger.zoneKind === 'MARKET' ? 'Сигнал' : 'Тригер'} v={t.trigger.type} />
+      <Row k="Вхід" v={t.trigger.zoneKind === 'MARKET' ? 'ринковий, відкриття наступного бару' : t.trigger.zoneKind} />
+      {t.trigger.zoneKind !== 'MARKET' && <Row k="Sweep перед тригером" v={t.trigger.sweepId !== null ? 'так' : 'ні'} />}
       <Row k="Вибірка" v={t.sample === 'IS' ? 'IS (навчання)' : 'OOS (перевірка)'} />
     </div>
   );

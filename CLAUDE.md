@@ -1,17 +1,17 @@
 # fx-smc-lab — інструкції для Claude
 
-Вебдодаток технічного й алгоритмічного аналізу FX / металів / індексів за SMC/ICT.
+Вебдодаток технічного й алгоритмічного аналізу FX / металів / індексів за SMC/ICT і класичними концепціями.
 Стек: Next.js 14 (app router) + TypeScript + Tailwind + lightweight-charts 4.2 + Web Worker.
 
 ## Структура
 - `src/lib/types.ts` — усі доменні типи.
 - `src/lib/engine/` — ядро: `smcDetector` (потоковий, з confirmedAt), `htf` (HTF Bias), `backtest`, `metrics`,
-  `research`, `discovery` (конвеєр + модуляція), `longterm` (фільтр «прибуткова понад рік», лише звітність), `risk`, `export`.
+  `research`, `discovery` (конвеєр + модуляція), `indicators` + `classic` (не-SMC стратегії: тренд, пробій, mean reversion, price action), `longterm` (фільтр «прибуткова понад рік», лише звітність), `risk`, `export`.
 - `src/lib/data/` — реальні дані (`yahoo.ts`, `realData.ts`, маршрут `src/app/api/market`), CSV-імпорт, ресемплінг. `generator.ts` і `dataset.ts` — синтетика ЛИШЕ для тестів.
 - `src/lib/calendar/` — `calendar.ts` (імпорт JSON, nextHighImpact); `generator.ts` — лише для тестів.
 - `src/workers/` — Web Worker і `PipelineClient`.
 - `src/app`, `src/components` — UI.
-- `tests/` — vitest: lookahead (префікс-інваріантність), метрики, конвеєр.
+- `tests/` — vitest: lookahead (префікс-інваріантність, у т.ч. `classic.test.ts`), метрики, конвеєр.
 
 ## Скіли та агенти
 Скіли: `.claude/skills/{smc-ict-market-structure, strategy-discovery-and-modulation, backtest-and-risk-engine, chart-trades-and-calendar-ui}`.

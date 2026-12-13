@@ -346,8 +346,10 @@ function drawTrade(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View, t: T
   if (boxes) {
     ctx.fillStyle = 'rgba(255,77,109,0.17)';
     ctx.fillRect(xe, Math.min(ye, ysl), w, Math.abs(ysl - ye));
-    ctx.fillStyle = 'rgba(61,255,180,0.14)';
-    ctx.fillRect(xe, Math.min(ye, ytp), w, Math.abs(ytp - ye));
+    if (!t.noTarget) { // без фіксованої цілі (вихід за сигналом) — зеленої зони цілі немає
+      ctx.fillStyle = 'rgba(61,255,180,0.14)';
+      ctx.fillRect(xe, Math.min(ye, ytp), w, Math.abs(ytp - ye));
+    }
     if (isSel) {
       ctx.strokeStyle = COLORS.magenta; ctx.lineWidth = 1.4;
       const top = Math.min(ysl, ytp), bot = Math.max(ysl, ytp);

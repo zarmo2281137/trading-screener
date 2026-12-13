@@ -15,3 +15,4 @@ export const IconChevron = ({ className, left }: P & { left?: boolean }) => (<sv
 export const IconLayers = ({ className }: P) => (<svg {...base} className={className}><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" /></svg>);
 export const IconSun = ({ className }: P) => (<svg {...base} className={className}><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></svg>);
 export const IconClock = ({ className }: P) => (<svg {...base} className={className}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>);
+export const IconBook = ({ className }: P) => (<svg {...base} className={className}><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z" /></svg>);
