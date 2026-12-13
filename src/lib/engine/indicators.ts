@@ -163,3 +163,48 @@ export function macdLine(close: ArrayLike<number>, fast: number, slow: number, s
   for (let i = 0; i < close.length; i++) macd[i] = f[i] - s[i];
   return { macd, signal: ema(macd, signalN) };
 }
+
+/**
+ * Профіль ринку (Market Profile, TPO) кожного торгового дня: кожен бар додає по одному TPO
+ * в усі цінові комірки, які перекрив його діапазон. Обсяг НЕ потрібен (для FX його немає) — це «час на ціні».
+ * Повертає для бару t рівні ПОПЕРЕДНЬОГО завершеного дня (VAH / POC / VAL, High / Low), тобто лише минулі дані.
+ * dayKey — ключ торгового дня бару (17:00 NY), як у детекторі.
+ */
+export function priorDayProfile(bars: Bar[], dayKey: ArrayLike<number>, vaPct = 0.7, bins = 30) {
+  const n = bars.length;
+  const vah = new Float64Array(n).fill(NaN), val = new Float64Array(n).fill(NaN), poc = new Float64Array(n).fill(NaN);
+  const pdh = new Float64Array(n).fill(NaN), pdl = new Float64Array(n).fill(NaN);
+  /** перший бар поточного дня */
+  const dayStart = new Int32Array(n);
+  let prev: { vah: number; val: number; poc: number; hi: number; lo: number } | null = null;
+  let s = 0;
+  const build = (a: number, b: number) => {
+    let hi = -Infinity, lo = Infinity;
+    for (let k = a; k <= b; k++) { hi = Math.max(hi, bars[k].high); lo = Math.min(lo, bars[k].low); }
+    if (!(hi > lo) || b - a + 1 < 4) return null; // неповний / порожній день — без профілю
+    const step = (hi - lo) / bins;
+    const cnt = new Float64Array(bins);
+    for (let k = a; k <= b; k++) {
+      const i0 = Math.max(0, Math.min(bins - 1, Math.floor((bars[k].low - lo) / step)));
+      const i1 = Math.max(0, Math.min(bins - 1, Math.floor((bars[k].high - lo) / step)));
+      for (let i = i0; i <= i1; i++) cnt[i]++;
+    }
+    let p = 0, total = 0;
+    for (let i = 0; i < bins; i++) {
+      total += cnt[i];
+      if (cnt[i] > cnt[p] || (cnt[i] === cnt[p] && Math.abs(i - (bins - 1) / 2) < Math.abs(p - (bins - 1) / 2))) p = i;
+    }
+    let up = p, dn = p, acc = cnt[p];
+    while (acc < vaPct * total && (up < bins - 1 || dn > 0)) {
+      const cu = up < bins - 1 ? cnt[up + 1] : -1, cd = dn > 0 ? cnt[dn - 1] : -1;
+      if (cu >= cd) { up++; acc += cu; } else { dn--; acc += cd; }
+    }
+    return { vah: lo + (up + 1) * step, val: lo + dn * step, poc: lo + (p + 0.5) * step, hi, lo };
+  };
+  for (let t = 0; t < n; t++) {
+    if (t > 0 && dayKey[t] !== dayKey[t - 1]) { prev = build(s, t - 1); s = t; }
+    dayStart[t] = s;
+    if (prev) { vah[t] = prev.vah; val[t] = prev.val; poc[t] = prev.poc; pdh[t] = prev.hi; pdl[t] = prev.lo; }
+  }
+  return { vah, val, poc, pdh, pdl, dayStart };
+}

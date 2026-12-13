@@ -201,7 +201,7 @@ export default function ChartPanel() {
     indRef.current = [];
     setIndLegend([]);
     if (!classic || !data) return;
-    const lines = indicatorLines(data.bars, classic);
+    const lines = indicatorLines(data.bars, classic, det?.dayIndex);
     for (const l of lines) {
       const sr = chart.addLineSeries({ color: l.color, lineWidth: 1, lineStyle: l.dashed ? 2 : 0, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
       const pts: { time: UTCTimestamp; value: number }[] = [];
@@ -211,7 +211,7 @@ export default function ChartPanel() {
     }
     setIndLegend(lines.map((l) => ({ name: l.name, color: l.color })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, data, classicKey]);
+  }, [ready, data, det, classicKey]);
 
   // ---- видимий діапазон = вікно бектесту (для 5M — лише останні ~600 барів вікна) ----
   const win = st.result?.window ?? null;
