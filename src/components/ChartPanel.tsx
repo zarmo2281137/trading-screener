@@ -16,6 +16,9 @@ import {
   newDrawingId, saveDrawings, snapPrice, timeToLogical,
 } from '@/lib/drawings';
 import PineExportModal from './PineExportModal';
+import { C, alpha as hexA } from '@/lib/theme';
+import { Loader2 } from 'lucide-react';
+import { Skeleton } from './ui/skeleton';
 import { indicatorLines } from '@/lib/engine/classic';
 
 const TOOL_ICON: Record<DrawTool, string> = { cursor: '↖', trend: '╱', hline: '—', rect: '▭', fib: 'Fib' };
@@ -63,20 +66,20 @@ export default function ChartPanel() {
       if (disposed || !wrapRef.current) return;
       chart = lc.createChart(wrapRef.current, {
         autoSize: true,
-        layout: { background: { type: lc.ColorType.Solid, color: '#0B0B0F' }, textColor: '#8A8A99', fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: 10 },
-        grid: { vertLines: { color: '#1A1A22' }, horzLines: { color: '#1A1A22' } },
+        layout: { background: { type: lc.ColorType.Solid, color: C.panel }, textColor: C.mute, fontFamily: 'IBM Plex Mono, ui-monospace, monospace', fontSize: 10 },
+        grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
         crosshair: {
           mode: lc.CrosshairMode.Normal,
-          vertLine: { color: '#C6FF3D', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2A2A36' },
-          horzLine: { color: '#C6FF3D', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2A2A36' },
+          vertLine: { color: C.ink, width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: C.ink },
+          horzLine: { color: C.ink, width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: C.ink },
         },
-        rightPriceScale: { borderColor: '#24242E', scaleMargins: { top: 0.08, bottom: 0.2 } },
-        timeScale: { borderColor: '#24242E', timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7, minBarSpacing: 0.01 },
+        rightPriceScale: { borderColor: C.line, scaleMargins: { top: 0.08, bottom: 0.2 } },
+        timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7, minBarSpacing: 0.01 },
       });
       const series = chart.addCandlestickSeries({
-        upColor: '#3DFFB4', downColor: '#FF4D6D', borderVisible: false, wickUpColor: '#3DFFB4', wickDownColor: '#FF4D6D',
+        upColor: C.bull, downColor: C.bear, borderVisible: false, wickUpColor: C.bull, wickDownColor: C.bear,
       });
-      const vol = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' }, color: '#8A8A9930' });
+      const vol = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' }, color: hexA(C.mute, 0.2) });
       vol.priceScale().applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
       chartRef.current = chart; seriesRef.current = series; volRef.current = vol;
       chart.subscribeCrosshairMove((p) => {
@@ -183,7 +186,7 @@ export default function ChartPanel() {
     const dg = data.profile.digits;
     series.applyOptions({ priceFormat: { type: 'price', precision: dg, minMove: Math.pow(10, -dg) } });
     series.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close })));
-    vol.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, value: b.volume, color: b.close >= b.open ? '#3DFFB43A' : '#FF4D6D3A' })));
+    vol.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, value: b.volume, color: b.close >= b.open ? hexA(C.bull, 0.25) : hexA(C.bear, 0.25) })));
     const n = data.bars.length;
     chart.timeScale().setVisibleLogicalRange({ from: n - 160, to: n + 8 });
     dirtyRef.current++;
@@ -384,10 +387,10 @@ export default function ChartPanel() {
   const selCard = selTrade && data ? selTrade : null;
 
   return (
-    <div className="card flex h-full w-full flex-col overflow-hidden bg-bg">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-panel px-2.5 py-1.5">
-        <span className="text-[13px] font-bold tracking-wide">{data?.symbol ?? '…'}</span>
-        <span className="num text-lime">{data?.tf}</span>
+    <div className="card flex h-full w-full flex-col overflow-hidden">
+      <div className="scroll-x flex items-center gap-x-3 gap-y-1 border-b border-line px-2.5 py-1.5 md:flex-wrap [&>*]:shrink-0">
+        <span className="flex items-center gap-2 text-[13px] font-semibold tracking-wide">{data?.symbol ?? '…'}</span>
+        <span className="num border border-ink px-1 text-[11px] font-semibold">{data?.tf}</span>
         <span ref={ohlcRef} className="num hidden text-[10px] text-mute xl:inline" />
         <div className="seg" role="toolbar" aria-label="Інструменти малювання">
           {(Object.keys(TOOL_ICON) as DrawTool[]).map((t) => (
@@ -438,11 +441,17 @@ export default function ChartPanel() {
           </div>
         )}
         {pineOpen && <PineExportModal drawings={drawings} onClose={() => setPineOpen(false)} />}
-        {st.loading && <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/70 text-mute">Завантаження даних…</div>}
+        {st.loading && (
+          <div className="absolute inset-0 z-20 flex flex-col gap-3 bg-panel p-4">
+            <div className="flex items-end gap-1.5 opacity-80">{Array.from({ length: 28 }, (_, i) => <Skeleton key={i} className="w-full" style={{ height: 40 + ((i * 37) % 120) }} />)}</div>
+            <Skeleton className="h-3 w-1/3" /><Skeleton className="h-3 w-1/4" />
+            <div className="mt-auto flex items-center gap-2 text-[13px] text-mute"><Loader2 className="size-4 animate-spin" />Завантаження котирувань…</div>
+          </div>
+        )}
         {selCard && data && <TradeCard trade={selCard} strategy={selected} profile={data.profile} onClose={() => st.selectTrade(null)} />}
         {hoverNews && (
           <div
-            className="card pointer-events-none absolute z-30 w-[230px] border-lime/30 p-2 text-[11px] shadow-2xl shadow-black"
+            className="card pointer-events-none absolute z-30 w-[230px] border-lime/30 p-2 text-[11px] "
             style={{ left: Math.min(hoverNews.x + 10, (wrapRef.current?.clientWidth ?? 600) - 240), top: Math.max(4, hoverNews.y - 90) }}
           >
             <div className="mb-0.5 flex items-center gap-1.5">

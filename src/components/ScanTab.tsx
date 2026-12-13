@@ -163,17 +163,17 @@ export default function ScanTab() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-2">
-        <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Період, міс.</span>
+        <label className="flex items-center gap-1"><span className="text-[11px] text-mute">Період, міс.</span>
           <select className="inp" value={months} disabled={running} onChange={(e) => setMonths(+e.target.value)}>
             {[3, 6, 12, 18, 24].map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Ризик на угоду, %</span>
+        <label className="flex items-center gap-1"><span className="text-[11px] text-mute">Ризик на угоду, %</span>
           <input type="number" step={0.05} min={0.05} max={5} className="inp w-16" value={st.settings.riskPct} disabled={running}
             onChange={(e) => st.setSettings({ riskPct: Math.max(0.05, +e.target.value || 0.3) })} />
         </label>
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[10px] uppercase text-mute">ТФ</span>
+          <span className="text-[11px] text-mute">ТФ</span>
           {TF_CHOICES.map(({ tf, note }) => (
             <button key={tf} disabled={running} title={note}
               onClick={() => setTfs((a) => (a.includes(tf) ? a.filter((x) => x !== tf) : [...a, tf]))}
@@ -181,8 +181,8 @@ export default function ScanTab() {
           ))}
         </div>
         {!running
-          ? <button disabled={!tfs.length} onClick={run} className="rounded-sm bg-lime px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-black disabled:opacity-40">Запустити скан</button>
-          : <button onClick={cancel} className="rounded-sm border border-bear px-3 py-1 text-[11px] uppercase text-bear">Скасувати</button>}
+          ? <button disabled={!tfs.length} onClick={run} className="btn btn-primary">Запустити скан</button>
+          : <button onClick={cancel} className="btn !border-bear/50 !text-bear">Скасувати</button>}
         <span className="text-[10px] text-mute">{INSTRUMENTS.length} інструментів × {tfs.length} ТФ = {INSTRUMENTS.length * tfs.length} прогонів; 5M/15M — Yahoo ~60 днів, довше лише з архівом або імпортованою історією («Історія 5M/15M» вгорі)</span>
       </div>
 
@@ -200,13 +200,13 @@ export default function ScanTab() {
               {WR_PERIODS.map((p) => <option key={p.label} value={p.days ?? 'all'}>{p.label}</option>)}
             </select>
           </label>
-          <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Мін. WR, %</span>
+          <label className="flex items-center gap-1"><span className="text-[11px] text-mute">Мін. WR, %</span>
             <input type="number" min={0} max={100} step={5} className="inp w-14" value={minWr} onChange={(e) => setMinWr(Math.max(0, Math.min(100, +e.target.value || 0)))} />
           </label>
-          <label className="flex items-center gap-1" title="Вінрейт на 1–2 угодах нічого не означає"><span className="text-[10px] uppercase text-mute">Мін. угод за період</span>
+          <label className="flex items-center gap-1" title="Вінрейт на 1–2 угодах нічого не означає"><span className="text-[11px] text-mute">Мін. угод за період</span>
             <input type="number" min={0} max={200} className="inp w-14" value={minPn} onChange={(e) => setMinPn(Math.max(0, +e.target.value || 0))} />
           </label>
-          <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Концепція</span>
+          <label className="flex items-center gap-1"><span className="text-[11px] text-mute">Концепція</span>
             <select className="inp" value={concept} onChange={(e) => setConcept(e.target.value as 'ALL' | Concept)}>
               <option value="ALL">Усі</option>
               {CONCEPT_ORDER.map((c) => <option key={c} value={c}>{CONCEPT_INFO[c].title}</option>)}
@@ -214,7 +214,7 @@ export default function ScanTab() {
           </label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={bestPerSymbol} onChange={(e) => setBestPerSymbol(e.target.checked)} />
             лише найкраща на інструмент</label>
-          <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Сортувати за</span>
+          <label className="flex items-center gap-1"><span className="text-[11px] text-mute">Сортувати за</span>
             <select className="inp" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
               {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k]}</option>)}
             </select>
@@ -224,7 +224,7 @@ export default function ScanTab() {
             <span className={onlyLongTerm ? 'text-lime' : ''}>лише прибуткові понад рік</span></label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={onlyOos} onChange={(e) => setOnlyOos(e.target.checked)} />
             лише прибуткові і на IS, і на OOS (≥ 8 угод на OOS)</label>
-          <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Топ</span>
+          <label className="flex items-center gap-1"><span className="text-[11px] text-mute">Топ</span>
             <select className="inp" value={top} onChange={(e) => setTop(+e.target.value)}>{[10, 20, 50].map((n) => <option key={n} value={n}>{n}</option>)}</select>
           </label>
           <span className="text-[10px] text-mute">знайдено {rows.length}, пройшли фільтр {filtered.length}, показано {view.length}{savedAt && !running ? ` · скан від ${new Date(savedAt).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</span>

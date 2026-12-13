@@ -20,7 +20,7 @@ function Row({ k, v, cls = '' }: { k: string; v: React.ReactNode; cls?: string }
 export default function TradeCard({ trade: t, strategy, profile, onClose }: { trade: Trade; strategy: StrategyResult | null; profile: InstrumentProfile; onClose: () => void }) {
   const d = profile.digits;
   return (
-    <div className="card pointer-events-auto absolute right-[74px] top-2 z-30 max-h-[92%] w-[290px] overflow-auto border-magenta/40 p-2.5 text-[11px] shadow-2xl shadow-black" onClick={(e) => e.stopPropagation()}>
+    <div className="card pointer-events-auto absolute right-[74px] top-2 z-30 max-h-[92%] w-[290px] overflow-auto border-ink p-2.5 text-[11px]" onClick={(e) => e.stopPropagation()}>
       <div className="mb-1 flex items-center justify-between">
         <div className="font-medium">
           <span className={t.dir === 1 ? 'text-bull' : 'text-bear'}>{t.dir === 1 ? '▲ LONG' : '▼ SHORT'}</span>

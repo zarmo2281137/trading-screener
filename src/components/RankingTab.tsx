@@ -19,7 +19,7 @@ const CRITERIA: { v: RankCriterion; l: string }[] = [
 function MetricsCol({ title, m }: { title: string; m: Metrics }) {
   return (
     <div className="card p-2">
-      <div className="mb-1 text-[10px] font-medium uppercase text-mute">{title}</div>
+      <div className="mb-1 text-[11px] font-medium text-mute">{title}</div>
       <div className="num grid grid-cols-2 gap-x-3 gap-y-0.5">
         <span className="text-mute">Угод</span><span>{m.trades}</span>
         <span className="text-mute">Win Rate</span><span>{fmtPct(m.winRate * 100, 1)}</span>
@@ -39,7 +39,7 @@ const MONTHS = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Л�
 export function VerdictCard({ v }: { v: LongTermVerdict }) {
   return (
     <div className="card p-2">
-      <div className="mb-1 flex items-center gap-2 text-[10px] font-medium uppercase text-mute">
+      <div className="mb-1 flex items-center gap-2 text-[11px] font-medium text-mute">
         Прибуткова понад рік?
         <span className={`rounded-sm border px-1 font-semibold ${v.pass ? 'border-bull/60 text-bull' : 'border-bear/60 text-bear'}`}>{v.pass ? 'так' : 'ні'}</span>
       </div>
@@ -68,7 +68,7 @@ export function MonthlyGrid({ trades }: { trades: { exitTime: number; r: number 
   };
   return (
     <div className="card overflow-auto p-2 lg:col-span-3">
-      <div className="mb-1 text-[10px] font-medium uppercase text-mute">Net R по місяцях</div>
+      <div className="mb-1 text-[11px] font-medium text-mute">Net R по місяцях</div>
       <table className="w-full border-collapse">
         <thead><tr><th className="th">Рік</th>{MONTHS.map((m) => <th key={m} className="th text-right">{m}</th>)}<th className="th text-right">Рік, R</th></tr></thead>
         <tbody>{rows.map((r) => (
@@ -112,7 +112,7 @@ function Detail({ s, v }: { s: StrategyResult; v?: LongTermVerdict }) {
       </div>
       {v && <VerdictCard v={v} />}
       <div className="card p-2">
-        <div className="mb-1 text-[10px] font-medium uppercase text-mute">Параметри</div>
+        <div className="mb-1 text-[11px] font-medium text-mute">Параметри</div>
         <div className="num grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
           {paramRows(s.params).map(([k, val]) => {
             const b = base.find((r) => r[0] === k);
@@ -132,7 +132,7 @@ function Detail({ s, v }: { s: StrategyResult; v?: LongTermVerdict }) {
         <MetricsCol title="Out-of-Sample (OOS)" m={s.oosMetrics} />
       </div>
       <div className="card overflow-auto p-2">
-        <div className="mb-1 text-[10px] font-medium uppercase text-mute">Лог модуляції (лише IS)</div>
+        <div className="mb-1 text-[11px] font-medium text-mute">Лог модуляції (лише IS)</div>
         {s.modulationLog.length === 0 ? <div className="text-mute">Модуляція не змінила параметрів.</div> : (
           <table className="w-full">
             <thead><tr><th className="th">Параметр</th><th className="th">Від → До</th><th className="th">E</th><th className="th">PF</th><th className="th">Угод</th><th className="th">Score</th><th className="th">✓/✗</th></tr></thead>
@@ -186,7 +186,7 @@ export default function RankingTab() {
           return (
             <button key={c} role="tab" aria-selected={on} onClick={() => setConceptFilter(c)}
               title={c === 'ALL' ? 'Усі концепції' : CONCEPT_INFO[c].idea}
-              className={`border px-2 py-0.5 text-[11px] transition-colors ${on ? 'border-lime bg-lime/10 text-lime' : 'border-line text-mute hover:text-ink'}`}>
+              className={`border px-2 py-0.5 text-[11px] transition-colors ${on ? 'border-ink bg-ink text-panel' : 'border-line text-mute hover:text-ink'}`}>
               {c === 'ALL' ? 'Усі' : CONCEPT_INFO[c].short} <span className="num text-[10px]">{longTermOnly ? n.pass : n.all}</span>
             </button>
           );
@@ -207,8 +207,8 @@ export default function RankingTab() {
       </div>
       {ranked.length === 0 && longTermOnly && hiddenByLongTerm > 0 ? (
         <div className="flex flex-1 items-start justify-center p-5">
-          <div className="clip-corner max-w-[620px] border border-lime/30 bg-panel2 p-5">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-warn">Немає стратегій, прибуткових понад рік{conceptFilter !== 'ALL' ? ` · ${CONCEPT_INFO[conceptFilter].title}` : ''}</div>
+          <div className="max-w-[620px] border border-ink bg-panel p-5">
+            <div className="mb-2 text-[12px] font-semibold text-warn">Немає стратегій, прибуткових понад рік{conceptFilter !== 'ALL' ? ` · ${CONCEPT_INFO[conceptFilter].title}` : ''}</div>
             <p className="text-[13px] leading-relaxed">{longTermHint((result.window.endTime - result.window.startTime) / 86_400_000 - (result.window.gapDays ?? 0))}</p>
             <p className="mt-2 text-[11px] leading-relaxed text-mute">
               Знайдено {hiddenByLongTerm} стратегій, але жодна не пройшла всі умови: історія ≥ 12 міс, прибуток за останні 12 міс і в кожному з двох півріч,
@@ -227,8 +227,8 @@ export default function RankingTab() {
           <Empty>Для {conceptFilter !== 'ALL' ? `концепції «${CONCEPT_INFO[conceptFilter].title}» і ` : ''}стилю «{styleFilter}» стратегій немає. Оберіть «Усі».</Empty>
         ) : (
           <div className="flex flex-1 items-start justify-center p-5">
-            <div className="clip-corner max-w-[560px] border border-lime/30 bg-panel2 p-5">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-warn">Стратегій немає</div>
+            <div className="max-w-[560px] border border-ink bg-panel p-5">
+              <div className="mb-2 text-[12px] font-semibold text-warn">Стратегій немає</div>
               <p className="text-[13px] leading-relaxed">
                 За обраний період жодна стратегія не набрала мінімальну кількість угод (Intraday ≥ 30, Swing ≥ 15). Для 4H/1D оберіть 12–24 міс або всю історію.
               </p>
@@ -257,7 +257,7 @@ export default function RankingTab() {
                 const m = s.metrics, isSel = selected?.id === s.id, isOpen = open === s.id, v = verdicts.get(s.id);
                 return (
                   <React.Fragment key={s.id}>
-                    <tr onClick={() => selectStrategy(s.id)} className={`cursor-pointer border-t border-line transition-colors duration-150 hover:bg-panel2 ${isSel ? 'bg-lime/[0.07] shadow-[inset_3px_0_0_#C6FF3D]' : ''}`}>
+                    <tr onClick={() => selectStrategy(s.id)} className={`cursor-pointer border-t border-line transition-colors duration-150 hover:bg-panel2 ${isSel ? 'bg-lime/[0.08] shadow-[inset_3px_0_0_rgb(var(--c-lime))]' : ''}`}>
                       <td className="td"><button className="text-mute hover:text-ink" onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : s.id); }}>{isOpen ? '▾' : '▸'}</button></td>
                       <td className="td"><RankBadge rank={s.rank} /></td>
                       <td className="td max-w-[300px] truncate" title={s.name}>{s.name}</td>

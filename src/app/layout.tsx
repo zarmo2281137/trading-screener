@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
-import '@fontsource/space-grotesk/latin-400.css';
-import '@fontsource/space-grotesk/latin-500.css';
-import '@fontsource/space-grotesk/latin-600.css';
-import '@fontsource/space-grotesk/latin-700.css';
-import '@fontsource/space-grotesk/latin-ext-500.css';
-// Space Grotesk не містить кирилиці — для українського тексту підхоплюється Onest (глиф-рівневий fallback)
-import '@fontsource/onest/cyrillic-400.css';
-import '@fontsource/onest/cyrillic-500.css';
-import '@fontsource/onest/cyrillic-600.css';
-import '@fontsource/onest/cyrillic-700.css';
-import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/500.css';
+// IBM Plex Sans / Mono (інтерфейс і числа) та Source Serif 4 (заголовки) — усі з кирилицею
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-sans/700.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/ibm-plex-mono/600.css';
+import '@fontsource/source-serif-4/600.css';
+import '@fontsource/source-serif-4/700.css';
+import { THEME_BOOT } from '@/lib/theme';
 import './globals.css';
+
+export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#EFEBE2' };
 
 export const metadata: Metadata = {
   title: 'FX SMC Lab — SMC/ICT дослідження та бектест',
@@ -20,7 +21,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="uk">
+    <html lang="uk" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /></head>
       <body>{children}</body>
     </html>
   );

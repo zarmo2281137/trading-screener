@@ -7,6 +7,7 @@ import { dropIncompleteLastBar } from '@/lib/data/yahoo';
 import { HistoryIndex, TimeMode, alignToTf, coverage, guessTimeMode, symbolFromFileName, tfFromFileName, toUtc, unionBars } from '@/lib/data/history';
 import { LocalSeriesMeta, deleteLocalSeries, listLocalSeries, loadLocalSeries, saveLocalSeries } from '@/lib/data/localHistory';
 import { useStore } from './store';
+import { Dialog, DialogContent } from './ui/dialog';
 
 interface Pending { name: string; bars: Bar[]; symbol: string; tf: Timeframe; mode: TimeMode; warnings: string[] }
 
@@ -20,7 +21,15 @@ const MODES: { v: string; l: string }[] = [
 const modeOf = (v: string): TimeMode => (v === 'utc' || v === 'mt5' ? v : Number(v));
 
 /** Вікно «Історія 5M/15M»: імпорт років котирувань із CSV у браузер (IndexedDB) + огляд того, що вже є. */
-export default function HistoryModal({ onClose }: { onClose: () => void }) {
+export default function HistoryModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent heading="Довга історія 5M / 15M" className="w-[min(94vw,900px)] text-[12px]">{open && <HistoryBody />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function HistoryBody() {
   const st = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -96,13 +105,8 @@ export default function HistoryModal({ onClose }: { onClose: () => void }) {
   const repoRows = repo ? Object.entries(repo.series).sort(([a], [b]) => a.localeCompare(b)) : [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4" onClick={onClose}>
-      <div className="card flex max-h-full w-[860px] max-w-full flex-col gap-3 overflow-y-auto p-3 text-[11px] shadow-2xl shadow-black" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2">
-          <span className="text-[13px] font-bold">Довга історія 5M / 15M</span>
-          <button className="btn ml-auto" onClick={onClose} aria-label="Закрити">✕</button>
-        </div>
-        <p className="text-mute">
+    <div className="flex flex-col gap-4">
+        <p className="leading-relaxed text-mute">
           Yahoo віддає 5M/15M лише за ~60 днів, тому фільтр «прибуткові понад рік» на цих ТФ порожній. Застосунок склеює три джерела:
           <b className="text-ink"> ваші файли</b> (Dukascopy / TradingView / MT5, зберігаються в цьому браузері) →
           <b className="text-ink"> архів репозиторію</b> (щоденний GitHub Action дописує нові бари Yahoo, історія росте) →
@@ -114,7 +118,7 @@ export default function HistoryModal({ onClose }: { onClose: () => void }) {
             <span className="lbl">Імпорт файлів</span>
             <input ref={fileRef} type="file" multiple accept=".csv,text/csv,.txt" className="hidden" onChange={(e) => onFiles(e.target.files)} />
             <button className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>Обрати CSV (можна кілька)</button>
-            {pending.length > 0 && <button className="btn !border-lime !text-lime" disabled={busy} onClick={save}>Зберегти {pending.length} файл(и)</button>}
+            {pending.length > 0 && <button className="btn btn-primary" disabled={busy} onClick={save}>Зберегти {pending.length} файл(и)</button>}
             {pending.length > 0 && <button className="btn" disabled={busy} onClick={() => setPending([])}>Скасувати</button>}
           </div>
           {pending.length > 0 && (
@@ -137,7 +141,7 @@ export default function HistoryModal({ onClose }: { onClose: () => void }) {
               </tbody>
             </table>
           )}
-          {msg && <div className="text-lime">{msg}</div>}
+          {msg && <div className="border-l-2 border-bull pl-2 text-bull">{msg}</div>}
           <details className="text-mute">
             <summary className="cursor-pointer text-ink">Як скачати роки 5M/15M безкоштовно (Dukascopy, Windows cmd)</summary>
             <div className="mt-1 space-y-1">
@@ -180,7 +184,6 @@ npx dukascopy-node@1.52.0 -i xauusd -from 2023-01-01 -t m15 -f csv -v -r 3 -bs 5
             </div>
           )}
         </section>
-      </div>
     </div>
   );
 }

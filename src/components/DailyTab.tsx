@@ -63,9 +63,9 @@ function StateCard({ s, d }: { s: TfState; d: number }) {
       <div>Останній злам: {s.lastEvent ? <span className={s.lastEvent.dir === 1 ? 'text-bull' : 'text-bear'}>{s.lastEvent.type} {s.lastEvent.dir === 1 ? '↑' : '↓'} {s.lastEvent.level.toFixed(d)}</span> : '—'}
         {s.lastEvent && <span className="text-mute"> · {s.lastEvent.barsAgo} бар. тому</span>}</div>
       <div>Premium/Discount: {s.pdPct == null ? '—' : <span className={s.pdPct >= 50 ? 'text-bear' : 'text-bull'}>{s.pdPct >= 50 ? 'premium' : 'discount'} {s.pdPct.toFixed(0)}%</span>}</div>
-      <div className="mt-1 text-[10px] uppercase text-mute">Зони вище</div>
+      <div className="mt-1 text-[11px] text-mute">Зони вище</div>
       {s.zonesAbove.length ? s.zonesAbove.map((z, i) => <ZoneLine key={i} z={z} d={d} />) : <div className="text-mute">—</div>}
-      <div className="mt-1 text-[10px] uppercase text-mute">Зони нижче</div>
+      <div className="mt-1 text-[11px] text-mute">Зони нижче</div>
       {s.zonesBelow.length ? s.zonesBelow.map((z, i) => <ZoneLine key={i} z={z} d={d} />) : <div className="text-mute">—</div>}
       <div className="mt-1">Ліквідність: {s.liqAbove ? <span className="text-bear">BSL {s.liqAbove.price.toFixed(d)} ({s.liqAbove.source})</span> : '—'} / {s.liqBelow ? <span className="text-bull">SSL {s.liqBelow.price.toFixed(d)} ({s.liqBelow.source})</span> : '—'}</div>
     </div>
@@ -183,7 +183,7 @@ export default function DailyTab() {
                   </tr>
                   {isOpen && (
                     <tr className="border-t border-line bg-panel2/40"><td colSpan={13} className="px-3 py-2 text-[11px]">
-                      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-lime">Мультитаймфрейм-аналіз</div>
+                      <div className="mb-1 text-[12px] font-semibold text-lime">Мультитаймфрейм-аналіз</div>
                       <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
                         {ol.mtf.map((b) => (
                           <div key={b.tf} className="border border-line p-2">
@@ -196,22 +196,22 @@ export default function DailyTab() {
                         <div className="font-semibold">Висновок по таймфреймах</div>
                         {ol.conclusion.map((x, i) => <p key={i} className="leading-snug">{x}</p>)}
                       </div>
-                      <div className="mb-1 mt-3 text-[10px] font-semibold uppercase tracking-wider text-lime">Куди може піти ціна</div>
+                      <div className="mb-1 mt-3 text-[12px] font-semibold text-lime">Куди може піти ціна</div>
                       <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                         {ol.scenarios.map((sc, i) => (
                           <div key={i} className={`border-l-2 pl-2 ${sc.dir === 1 ? 'border-bull' : sc.dir === -1 ? 'border-bear' : 'border-line'}`}>
                             <div className={`font-semibold ${sc.dir === 1 ? 'text-bull' : sc.dir === -1 ? 'text-bear' : ''}`}>{sc.title}</div>
                             <p className="leading-snug">{sc.text}</p>
-                            <div className="mt-1 text-[10px] uppercase text-mute">Чому</div>
+                            <div className="mt-1 text-[11px] text-mute">Чому</div>
                             <ul className="list-disc space-y-0.5 pl-4 leading-snug">{sc.why.map((x, k) => <li key={k}>{x}</li>)}</ul>
-                            <div className="mt-1 text-[10px] uppercase text-mute">Що має підтвердити</div>
+                            <div className="mt-1 text-[11px] text-mute">Що має підтвердити</div>
                             <ul className="list-disc space-y-0.5 pl-4 leading-snug">{sc.confirm.map((x, k) => <li key={k}>{x}</li>)}</ul>
                           </div>
                         ))}
                       </div>
                       {ol.watch.length > 0 && (
                         <div className="mt-2">
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-lime">Що відстежувати далі</div>
+                          <div className="text-[12px] font-semibold text-lime">Що відстежувати далі</div>
                           <ul className="list-disc space-y-0.5 pl-4 leading-snug">{ol.watch.map((x, k) => <li key={k}>{x}</li>)}</ul>
                         </div>
                       )}

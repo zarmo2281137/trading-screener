@@ -1,12 +1,12 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
+import { ChevronDown, Inbox } from 'lucide-react';
+import { PopoverContent, PopoverRoot, PopoverTrigger } from './ui/popover';
 import type { Impact, TradeStyle } from '@/lib/types';
+import { C } from '@/lib/theme';
 
-export const C = {
-  bull: '#3DFFB4', bear: '#FF4D6D', warn: '#FFB547', low: '#E8E36A', lime: '#C6FF3D', magenta: '#FF3DCB',
-  ink: '#ECECF1', mute: '#8A8A99', line: '#24242E', panel: '#15151C', bg: '#0B0B0F',
-};
-export const IMPACT_COLOR: Record<Impact, string> = { High: C.bear, Medium: C.warn, Low: C.low };
+export { C };
+export const IMPACT_COLOR = { get High() { return C.bear; }, get Medium() { return C.warn; }, get Low() { return C.low; } } as Record<Impact, string>;
 export const IMPACT_LABEL: Record<Impact, string> = { High: 'High', Medium: 'Medium', Low: 'Low' };
 
 export function fmtR(r: number, d = 2): string {
@@ -24,43 +24,39 @@ export function fmtPF(v: number): string { return Number.isFinite(v) ? v.toFixed
 export const signClass = (v: number) => (v > 0 ? 'text-bull' : v < 0 ? 'text-bear' : 'text-mute');
 
 export function StyleBadge({ style }: { style: TradeStyle }) {
-  const c = style === 'Intraday' ? 'border-lime/60 text-lime' : 'border-magenta/60 text-magenta';
-  return <span className={`rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-wider ${c}`}>{style}</span>;
+  const c = style === 'Intraday' ? 'border-ink text-ink' : 'border-magenta text-magenta';
+  return <span className={`inline-flex items-center border px-1 text-[9px] font-semibold uppercase tracking-[0.08em] ${c}`}>{style}</span>;
 }
 export function ImpactChip({ impact }: { impact: Impact }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-sm border border-line px-1 text-[10px]" style={{ color: IMPACT_COLOR[impact] }}>
-      <span className="inline-block h-1.5 w-1.5" style={{ background: IMPACT_COLOR[impact] }} />
+    <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: IMPACT_COLOR[impact] }}>
+      <span className="inline-block h-2 w-2" style={{ background: IMPACT_COLOR[impact] }} />
       {IMPACT_LABEL[impact]}
     </span>
   );
 }
 
+/** Спливаюча панель — Radix Popover (shadcn/ui): фокус, Escape, позиціонування біля краю екрана */
 export function Popover({ label, children, align = 'left', width = 260 }: { label: React.ReactNode; children: React.ReactNode; align?: 'left' | 'right'; width?: number }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
   return (
-    <div className="relative" ref={ref}>
-      <button className={`btn ${open ? 'border-lime shadow-neon' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{label} <span className="text-mute">▾</span></button>
-      {open && (
-        <div className={`absolute top-full z-50 mt-1 rounded-sm border border-lime/30 bg-panel p-2.5 shadow-2xl shadow-black ${align === 'right' ? 'right-0' : 'left-0'}`} style={{ width }}>
-          {children}
-        </div>
-      )}
-    </div>
+    <PopoverRoot>
+      <PopoverTrigger asChild>
+        <button className="btn group data-[state=open]:border-ink data-[state=open]:bg-ink data-[state=open]:text-panel">{label} <ChevronDown className="size-3.5 text-mute transition-transform group-data-[state=open]:rotate-180" /></button>
+      </PopoverTrigger>
+      <PopoverContent align={align === 'right' ? 'end' : 'start'} style={{ width }}>{children}</PopoverContent>
+    </PopoverRoot>
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="flex h-full min-h-[80px] items-center justify-center p-4 text-center text-mute">{children}</div>;
+/** Порожній стан з іконкою */
+export function Empty({ children, icon }: { children: React.ReactNode; icon?: React.ReactNode }) {
+  return (
+    <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-3 p-6 text-center text-mute">
+      <div className="text-mute">{icon ?? <Inbox className="size-6" strokeWidth={1.5} />}</div>
+      <div className="max-w-[460px] text-[13px] leading-relaxed">{children}</div>
+    </div>
+  );
 }
-
 export function Sparkline({ values, w = 70, h = 20 }: { values: number[]; w?: number; h?: number }) {
   if (values.length < 2) return <span className="text-mute">—</span>;
   const step = Math.max(1, Math.floor(values.length / 40));
@@ -88,7 +84,7 @@ export function Seg<T extends string | number | null>({ value, options, onChange
 export function RankBadge({ rank }: { rank: number | undefined }) {
   const first = rank === 1;
   return (
-    <span className={`num inline-flex h-5 min-w-[26px] items-center justify-center rounded-sm border px-1 text-[10px] font-bold ${first ? 'border-lime bg-lime text-bg shadow-[0_0_10px_rgba(198,255,61,.35)]' : 'border-lime/40 text-lime/90'}`}>#{rank ?? '–'}</span>
+    <span className={`num inline-flex h-5 min-w-[28px] items-center justify-center px-1 text-[11px] font-semibold ${first ? 'bg-lime text-panel' : 'border border-ink/30 text-ink'}`}>#{rank ?? '–'}</span>
   );
 }
 
@@ -108,14 +104,14 @@ export function fmtPrice(v: number, digits: number): string { return v.toFixed(d
 export const WEEKDAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
 const CONCEPT_COLOR: Record<string, string> = {
-  SMC: 'border-lime/60 text-lime',
-  TREND: 'border-sky-400/60 text-sky-300',
-  BREAKOUT: 'border-amber-400/60 text-amber-300',
-  MEANREV: 'border-violet-400/60 text-violet-300',
-  PRICE_ACTION: 'border-rose-400/60 text-rose-300',
-  AMT: 'border-teal-400/60 text-teal-300',
+  SMC: 'text-lime',
+  TREND: 'text-magenta',
+  BREAKOUT: 'text-warn',
+  MEANREV: 'text-bull',
+  PRICE_ACTION: 'text-bear',
+  AMT: 'text-ink',
 };
 /** Бейдж концепції стратегії (SMC / Тренд / Пробій / Mean rev. / Price action) */
 export function ConceptBadge({ concept, label }: { concept: string; label: string }) {
-  return <span className={`whitespace-nowrap rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-wider ${CONCEPT_COLOR[concept] ?? 'border-line text-mute'}`}>{label}</span>;
+  return <span className={`inline-flex items-center whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.06em] ${CONCEPT_COLOR[concept] ?? 'text-mute'}`}>■ {label}</span>;
 }

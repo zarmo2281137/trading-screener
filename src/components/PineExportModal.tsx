@@ -4,6 +4,7 @@ import type { Drawing } from '@/lib/drawings';
 import { buildPineScript } from '@/lib/engine/pineExport';
 import { downloadText } from '@/lib/engine/export';
 import { useStore } from './store';
+import { Dialog, DialogContent } from './ui/dialog';
 
 /** Вікно «Експорт у TradingView»: генерує Pine Script v6 з усього, що на графіку. */
 export default function PineExportModal({ drawings, onClose }: { drawings: Drawing[]; onClose: () => void }) {
@@ -30,13 +31,8 @@ export default function PineExportModal({ drawings, onClose }: { drawings: Drawi
   };
   if (!data) return null;
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-bg/80 p-4" onClick={onClose}>
-      <div className="card flex max-h-full w-[720px] max-w-full flex-col gap-2 p-3 shadow-2xl shadow-black" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2">
-          <span className="text-[13px] font-bold">Експорт у TradingView</span>
-          <span className="num text-lime">{data.symbol} {data.tf}</span>
-          <button className="btn ml-auto" onClick={onClose} aria-label="Закрити">✕</button>
-        </div>
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent heading={<>Експорт у TradingView <span className="num ml-1 text-[13px] text-lime">{data.symbol} {data.tf}</span></>} className="w-[min(94vw,760px)] gap-3">
         <ol className="list-decimal space-y-0.5 pl-4 text-[11px] text-mute">
           <li>Скопіюйте код нижче.</li>
           <li>У TradingView відкрийте <b className="text-ink">{data.symbol}</b> на ТФ <b className="text-ink">{data.tf}</b> → вкладка «Pine Editor» → вставте → «Додати на графік».</li>
@@ -51,7 +47,7 @@ export default function PineExportModal({ drawings, onClose }: { drawings: Drawi
           <button className="btn" onClick={() => downloadText(`fxsmc_${data.symbol}_${data.tf}.pine`, code)}>⬇ Файл .pine</button>
           <span className="num ml-auto text-[10px] text-mute">{code.split('\n').length} рядків</span>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -45,7 +45,7 @@ export default function TradeLogTab() {
         <span className="text-mute">Показано <span className="num text-ink">{trades.length}</span> з <span className="num text-ink">{selected.trades.length}</span></span>
         <span className="ml-auto text-[10px] text-mute">Клік по рядку — фокус на графіку</span>
       </div>
-      <div className="num grid bg-panel2 px-1 text-[10px] uppercase text-mute" style={{ gridTemplateColumns: COLS, minWidth: 1100 }}>
+      <div className="num grid bg-panel2 px-1 text-[11px] text-mute" style={{ gridTemplateColumns: COLS, minWidth: 1100 }}>
         {['#', 'Напр.', 'Вхід (UTC)', 'Вихід (UTC)', 'Entry', 'SL', 'TP', 'Виходи', 'Net R', 'Cost R', 'Тривалість', 'Вибірка'].map((h) => <div key={h} className="px-1 py-1 font-sans">{h}</div>)}
       </div>
       <div ref={boxRef} className="min-h-0 flex-1 overflow-auto" onScroll={(e) => setTop((e.target as HTMLDivElement).scrollTop)}>
@@ -53,7 +53,7 @@ export default function TradeLogTab() {
           <div style={{ position: 'absolute', top: start * ROW_H, left: 0, right: 0 }}>
             {trades.slice(start, end).map((t) => (
               <div key={t.id} onClick={() => selectTrade(t.id, true)}
-                className={`num grid cursor-pointer items-center border-t border-line px-1 hover:bg-panel2 ${t.id === selectedTradeId ? 'bg-magenta/10 shadow-[inset_2px_0_0_#FF3DCB]' : ''}`}
+                className={`num grid cursor-pointer items-center border-t border-line px-1 hover:bg-panel2 ${t.id === selectedTradeId ? 'bg-magenta/10 shadow-[inset_3px_0_0_rgb(var(--c-magenta))]' : ''}`}
                 style={{ gridTemplateColumns: COLS, height: ROW_H }}>
                 <div className="px-1 text-mute">{t.id}</div>
                 <div className={`px-1 ${t.dir === 1 ? 'text-bull' : 'text-bear'}`}>{t.dir === 1 ? '▲ L' : '▼ S'}</div>
