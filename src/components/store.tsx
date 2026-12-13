@@ -6,7 +6,7 @@ import type {
 } from '@/lib/types';
 import { conceptOf } from '@/lib/engine/classic';
 import { BASE_SYMBOLS, INSTRUMENTS, STYLES_FOR_TF, TF_MS, calibrateProfile, getInstrument } from '@/lib/instruments';
-import { fetchReal } from '@/lib/data/realData';
+import { invalidateMarketCache, loadMarketBars } from '@/lib/data/marketData';
 import { parseCalendarJson } from '@/lib/calendar/calendar';
 import { parseCsv } from '@/lib/data/csv';
 import { detectSMC } from '@/lib/engine/smcDetector';
@@ -80,6 +80,8 @@ interface Store {
   tf: Timeframe; setTf: (t: Timeframe) => void;
   symbols: string[];
   importCsv: (name: string, text: string) => string[];
+  /** Перечитати дані після зміни локальної історії (IndexedDB) */
+  reloadHistory: () => void;
   /** Економічний календар, імпортований користувачем (JSON). Порожній, доки не імпортовано. */
   calendar: NewsEvent[]; importCalendar: (text: string) => string;
   dataError: string | null;
@@ -126,6 +128,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [symbol, setSymbolRaw] = useState('EURUSD');
   const [tf, setTfRaw] = useState<Timeframe>('1H');
   const [imports, setImports] = useState<Record<string, ImportedSet>>({});
+  /** Збільшується після імпорту / видалення локальної історії — перезавантажує дані поточного символу */
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const reloadHistory = useCallback(() => { invalidateMarketCache(); setHistoryVersion((v) => v + 1); }, []);
   const [calendar, setCalendar] = useState<NewsEvent[]>([]);
   const [dataError, setDataError] = useState<string | null>(null);
   const [section, setSection] = useState<Section>('chart');
@@ -208,13 +213,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
-    fetchReal(symbol, tf)
+    loadMarketBars(symbol, tf)
       .then((r) => {
         if (stale()) return;
         setDataError(null);
         const days = Math.round((r.bars[r.bars.length - 1].time - r.bars[0].time) / 86_400_000);
-        setRawData({ key: `${symbol}|${tf}|real`, symbol, tf, bars: r.bars, profile: getInstrument(symbol), imported: false, source: 'real' });
-        setNotice(`Реальні дані Yahoo Finance (${r.ticker}): ${r.bars.length} барів, ${days} днів. ${r.note}`.trim());
+        const first = r.bars[0].time, last = r.bars[r.bars.length - 1].time;
+        setRawData({ key: `${symbol}|${tf}|real|${r.bars.length}|${first}|${last}`, symbol, tf, bars: r.bars, profile: getInstrument(symbol), imported: false, source: 'real' });
+        setNotice(`Реальні дані (${r.ticker}): ${r.bars.length} барів, ${days} днів. ${r.note}`.trim());
         setLoading(false);
       })
       .catch((e: Error) => {
@@ -224,7 +230,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setNotice(`Реальні дані недоступні (${symbol} ${tf}): ${e.message}. Спробуйте пізніше або імпортуйте CSV.`);
         setLoading(false);
       });
-  }, [symbol, tf, imports]);
+  }, [symbol, tf, imports, historyVersion]);
   const data = useMemo<DataBundle | null>(() => (rawData ? { ...rawData, news: calendar } : null), [rawData, calendar]);
   const latest = useRef({ data, settings, styleFilter });
   latest.current = { data, settings, styleFilter };
@@ -327,7 +333,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setSettings = useCallback((p: Partial<Settings>) => setSettingsRaw((s) => ({ ...s, ...p })), []);
 
   const value: Store = {
-    symbol, setSymbol, tf, setTf, symbols, importCsv, calendar, importCalendar, dataError, section, setSection, notice, setNotice, styleFilter, setStyleFilter, conceptFilter, setConceptFilter, layers, setLayers,
+    symbol, setSymbol, tf, setTf, symbols, importCsv, reloadHistory, calendar, importCalendar, dataError, section, setSection, notice, setNotice, styleFilter, setStyleFilter, conceptFilter, setConceptFilter, layers, setLayers,
     tradeMode, setTradeMode, tradeFilter, setTradeFilter, settings, setSettings, criterion, setCriterion,
     data, loading, det, result, running, ranked, longTermOnly, setLongTermOnly, verdicts, hiddenByLongTerm, selected, selectStrategy, selectedTradeId, selectTrade, focus, focusRange, run,
   };

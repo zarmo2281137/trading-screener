@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Concept, Timeframe } from '@/lib/types';
 import { CONCEPT_INFO, CONCEPT_ORDER, conceptOf } from '@/lib/engine/classic';
 import { INSTRUMENTS, STYLES_FOR_TF, getInstrument } from '@/lib/instruments';
-import { fetchReal } from '@/lib/data/realData';
+import { loadMarketBars } from '@/lib/data/marketData';
 import { PipelineClient } from '@/workers/protocol';
 import { downloadText } from '@/lib/engine/export';
 import { periodEnd, periodStats, PeriodStats, WR_PERIODS } from '@/lib/engine/period';
@@ -25,6 +25,9 @@ interface Row {
   end: number; tr: [number, number][];
   /** Початок вікна бектесту (немає у сканах, збережених до фільтра «понад рік») */
   start?: number;
+  /** дні розривів даних у вікні (див. PipelineResult.window.gapDays) */
+  gap?: number;
+  gaps?: { from: number; to: number }[];
   /** Концепція стратегії (немає у старих сканах — тоді SMC) */
   concept?: Concept;
 }
@@ -35,7 +38,7 @@ interface Cover { symbol: string; tf: Timeframe; bars: number; days: number; fou
 
 const TF_CHOICES: { tf: Timeframe; note: string }[] = [
   { tf: '1H', note: 'до ~2 років' }, { tf: '4H', note: 'до ~2 років' }, { tf: '1D', note: 'до 10 років' },
-  { tf: '15M', note: 'лише ~60 днів' }, { tf: '5M', note: 'лише ~60 днів' },
+  { tf: '15M', note: 'Yahoo ~60 днів + архів / ваша історія' }, { tf: '5M', note: 'Yahoo ~60 днів + архів / ваша історія' },
 ];
 type SortKey = 'pwr' | 'wr' | 'net' | 'score' | 'e' | 'pf' | 'oosNet';
 const SORTS: Record<SortKey, string> = {
@@ -89,7 +92,7 @@ export default function ScanTab() {
       const { symbol, tf } = combos[k];
       setProg({ done: k, total: combos.length, msg: `${symbol} ${tf}: завантаження реальних даних…` });
       try {
-        const real = await fetchReal(symbol, tf);
+        const real = await loadMarketBars(symbol, tf);
         if (cancelRef.current) break;
         setProg({ done: k, total: combos.length, msg: `${symbol} ${tf}: пошук і модуляція стратегій…` });
         const res = await client.run({
@@ -105,7 +108,7 @@ export default function ScanTab() {
             key: `${symbol}|${tf}|${s.id}`, symbol, tf, name: s.name, style: s.params.style, concept: conceptOf(s.params), n: s.metrics.trades, wr: s.metrics.winRate,
             pf: s.metrics.profitFactor, e: s.metrics.expectancyR, net: s.metrics.netProfitPct, dd: s.metrics.maxDrawdownPct, score: s.compositeScore,
             oosN: s.oosMetrics.trades, oosE: s.oosMetrics.expectancyR, oosNet: s.oosMetrics.netProfitPct, isE: s.isMetrics.expectancyR,
-            start: res.window.startTime, end: periodEnd(res.window.endTime, s.trades), tr: s.trades.map((t) => [t.exitTime, +t.r.toFixed(4)] as [number, number]),
+            start: res.window.startTime, gap: res.window.gapDays, gaps: res.window.gaps, end: periodEnd(res.window.endTime, s.trades), tr: s.trades.map((t) => [t.exitTime, +t.r.toFixed(4)] as [number, number]),
           });
         }
         cov.push({ symbol, tf, bars: real.bars.length, days: Math.round((res.window.endTime - res.window.startTime) / 86_400_000), found: res.strategies.length });
@@ -130,7 +133,7 @@ export default function ScanTab() {
   const filtered = useMemo(() => {
     let r: ViewRow[] = rows.map((x) => {
       const tr = x.tr.map(([exitTime, rr]) => ({ exitTime, r: rr }));
-      return { ...x, p: periodStats(tr, x.end, wrDays), lt: longTermVerdict(tr, { startTime: x.start ?? x.end - months * 30.4375 * 86_400_000, endTime: x.end }, { trades: x.oosN, expectancyR: x.oosE }) };
+      return { ...x, p: periodStats(tr, x.end, wrDays), lt: longTermVerdict(tr, { startTime: x.start ?? x.end - months * 30.4375 * 86_400_000, endTime: x.end, gapDays: x.gap, gaps: x.gaps }, { trades: x.oosN, expectancyR: x.oosE }) };
     });
     if (concept !== 'ALL') r = r.filter((x) => (x.concept ?? 'SMC') === concept);
     if (onlyLongTerm) r = r.filter((x) => x.lt.pass);
@@ -180,7 +183,7 @@ export default function ScanTab() {
         {!running
           ? <button disabled={!tfs.length} onClick={run} className="rounded-sm bg-lime px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-black disabled:opacity-40">Запустити скан</button>
           : <button onClick={cancel} className="rounded-sm border border-bear px-3 py-1 text-[11px] uppercase text-bear">Скасувати</button>}
-        <span className="text-[10px] text-mute">{INSTRUMENTS.length} інструментів × {tfs.length} ТФ = {INSTRUMENTS.length * tfs.length} прогонів; 5M/15M — лише ~60 днів історії</span>
+        <span className="text-[10px] text-mute">{INSTRUMENTS.length} інструментів × {tfs.length} ТФ = {INSTRUMENTS.length * tfs.length} прогонів; 5M/15M — Yahoo ~60 днів, довше лише з архівом або імпортованою історією («Історія 5M/15M» вгорі)</span>
       </div>
 
       {(running || prog.total > 0) && (
@@ -243,7 +246,7 @@ export default function ScanTab() {
               {running ? 'Триває скан…' : 'Натисніть «Запустити скан»: реальні дані Yahoo, усі інструменти, обрані ТФ, ризик і період зверху. Результати з’являтимуться по мірі проходження.'}
             </td></tr>}
             {rows.length > 0 && !view.length && <tr><td colSpan={19} className="p-6 text-center text-mute">
-              {onlyLongTerm && !rows.some((x) => longTermVerdict(x.tr.map(([exitTime, rr]) => ({ exitTime, r: rr })), { startTime: x.start ?? x.end - months * 30.4375 * 86_400_000, endTime: x.end }, { trades: x.oosN, expectancyR: x.oosE }).pass)
+              {onlyLongTerm && !rows.some((x) => longTermVerdict(x.tr.map(([exitTime, rr]) => ({ exitTime, r: rr })), { startTime: x.start ?? x.end - months * 30.4375 * 86_400_000, endTime: x.end, gapDays: x.gap, gaps: x.gaps }, { trades: x.oosN, expectancyR: x.oosE }).pass)
                 ? <><div className="mb-1 font-semibold text-warn">Немає стратегій, прибуткових понад рік</div><div className="mx-auto max-w-[640px]">{longTermHint(maxSpan || null)} Знайдено {rows.length} стратегій без цього фільтра — вимкніть «лише прибуткові понад рік», щоб їх переглянути.</div></>
                 : 'Немає стратегій, що пройшли фільтр. Зменште мін. WR / мін. угод за період або вимкніть додаткові фільтри.'}
             </td></tr>}
@@ -282,7 +285,7 @@ export default function ScanTab() {
         <p className="px-3 py-2 text-[10px] leading-snug text-mute">
           Пошук і модуляція бачать лише перші {Math.round(st.settings.isSplit * 100)}% вікна; решта — OOS. Net % — на всьому вікні при ризику {st.settings.riskPct}% на угоду з урахуванням орієнтовних спредів, комісій, проковзування й свопів (профілі інструментів — оцінки, не дані вашого брокера).
           Вінрейт за період — частка угод з net R &gt; 0 серед закритих за останні N днів вікна; останні ~{Math.round((1 - st.settings.isSplit) * 100)}% вікна — OOS, тож короткі періоди здебільшого показують поведінку поза вибіркою оптимізації.
-          Для 5M/15M Yahoo дає лише ~60 днів, тож період 3–6 міс для них фактично = усі доступні дні. Високий WR при низькому R:R не означає прибутковість — дивіться також R і Net %.
+          Для 5M/15M Yahoo дає лише ~60 днів; довша історія — з архіву репозиторію або імпортованих файлів («Історія 5M/15M» вгорі). Без неї період 3–6 міс фактично = усі доступні дні. Високий WR при низькому R:R не означає прибутковість — дивіться також R і Net %.
           «Лише прибуткові понад рік» (за замовчуванням увімкнено): вікно ≥ 12 міс, net R &gt; 0 за останні 12 міс і в кожному з двох півріч, ≥ 20 угод за рік, прибуток за все вікно, OOS ≥ 8 угод з Expectancy &gt; 0.
           Фільтр лише відбирає, параметри під нього не підбираються; та навіть пройдений фільтр — це відбір найкращого з багатьох кандидатів, тож чекайте гірших результатів наживо.
           Результати минулого не гарантують майбутніх. Не є фінансовою порадою.

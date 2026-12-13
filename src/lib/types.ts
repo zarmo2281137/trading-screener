@@ -359,7 +359,11 @@ export interface PipelineProgress {
 export interface PipelineResult {
   research: ResearchReport;
   /** Межі бектесту: перший бар вікна, перший OOS-бар, останній бар */
-  window: { startIndex: number; splitIndex: number; endIndex: number; startTime: number; splitTime: number; endTime: number; months: number | null };
+  window: { startIndex: number; splitIndex: number; endIndex: number; startTime: number; splitTime: number; endTime: number; months: number | null;
+    /** Сума днів у розривах даних > 4 дн. усередині вікна (склеєна історія з дірками). Вихідні не рахуються. */
+    gapDays?: number;
+    /** Самі розриви > 4 дн. (час попереднього і наступного бару) */
+    gaps?: { from: number; to: number }[] };
   strategies: StrategyResult[]; // відсортовані за composite
   candidatesTested: number;
   candidatesPassed: number;
