@@ -53,21 +53,21 @@ export default function CalendarTab() {
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-2 py-1">
         <div className="flex items-center gap-1">
-          <span className="text-[10px] uppercase text-mute">Валюта</span>
+          <span className="text-[11px] text-mute">Валюта</span>
           {CURS.map((c) => (
             <button key={c} onClick={() => toggle(curs, c, setCurs)} className={`rounded-sm border px-1.5 py-0.5 text-[11px] ${curs.includes(c) ? 'border-lime/70 bg-lime/20' : 'border-line text-mute'}`}>{c}</button>
           ))}
         </div>
         <div className="flex items-center gap-1">
-          <span className="text-[10px] uppercase text-mute">Impact</span>
+          <span className="text-[11px] text-mute">Impact</span>
           {IMPACTS.map((i) => (
             <button key={i} onClick={() => toggle(imps, i, setImps)} className="rounded-sm border px-1.5 py-0.5 text-[11px]"
-              style={imps.includes(i) ? { borderColor: IMPACT_COLOR[i], color: IMPACT_COLOR[i], background: IMPACT_COLOR[i] + '22' } : { borderColor: '#24242E', color: '#8A8A99' }}>
+              style={imps.includes(i) ? { borderColor: IMPACT_COLOR[i], color: IMPACT_COLOR[i], background: IMPACT_COLOR[i] + '22' } : { borderColor: '#27272A', color: '#A1A1AA' }}>
               {i === 'High' ? 'High / червоні' : i === 'Medium' ? 'Medium / помаранчеві' : 'Low / жовті'}
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Період</span>
+        <label className="flex items-center gap-1"><span className="text-[11px] text-mute">Період</span>
           <select className="inp" value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
             {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
           </select>
@@ -78,7 +78,7 @@ export default function CalendarTab() {
           {msg && <span className="text-[10px] text-mute">{msg}</span>}
         </div>
         <div className="flex items-center gap-2 rounded-sm border border-line bg-panel2 px-2 py-0.5">
-          <span className="text-[10px] uppercase text-mute">Новини у бектесті</span>
+          <span className="text-[11px] text-mute">Новини у бектесті</span>
           <label className="flex items-center gap-1"><input type="radio" name="newsMode" checked={settings.newsMode === 'IGNORE'} onChange={() => setSettings({ newsMode: 'IGNORE' })} />Ігнорувати</label>
           <label className="flex items-center gap-1"><input type="radio" name="newsMode" checked={settings.newsMode === 'BLOCK'} onChange={() => setSettings({ newsMode: 'BLOCK' })} />
             Не відкривати/не тримати за

@@ -19,7 +19,7 @@ function Bar({ v, max, color = C.lime }: { v: number; max: number; color?: strin
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="card p-2">
-      <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-mute">{title}</div>
+      <div className="mb-1 text-[12px] font-medium text-mute">{title}</div>
       {children}
     </div>
   );

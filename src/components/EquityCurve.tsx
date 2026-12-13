@@ -20,7 +20,7 @@ export default function EquityCurve() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const eq = selected?.metrics.equity;
-      if (!eq || eq.length < 2) { ctx.fillStyle = '#8A8A99'; ctx.font = '11px "Space Grotesk", Onest, sans-serif'; ctx.fillText('Немає даних', 8, 18); return; }
+      if (!eq || eq.length < 2) { ctx.fillStyle = '#A1A1AA'; ctx.font = '11px "Space Grotesk", Onest, sans-serif'; ctx.fillText('Немає даних', 8, 18); return; }
       const padL = 34, padR = 6, padT = 6, padB = 14;
       const t0 = eq[0].time, t1 = eq[eq.length - 1].time;
       let mn = Math.min(...eq.map((e) => e.value), 100), mx = Math.max(...eq.map((e) => e.value), 100);
@@ -31,22 +31,22 @@ export default function EquityCurve() {
       const tSplit = splitTime ?? oos?.entryTime ?? null;
       const xs = tSplit !== null ? X(Math.max(t0, Math.min(t1, tSplit))) : null;
       if (xs !== null) {
-        ctx.fillStyle = 'rgba(255,61,203,0.08)'; ctx.fillRect(xs, padT, W - padR - xs, H - padT - padB);
-        ctx.strokeStyle = 'rgba(255,61,203,0.9)'; ctx.setLineDash([3, 3]);
+        ctx.fillStyle = 'rgba(56,189,248,0.08)'; ctx.fillRect(xs, padT, W - padR - xs, H - padT - padB);
+        ctx.strokeStyle = 'rgba(56,189,248,0.9)'; ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.moveTo(xs, padT); ctx.lineTo(xs, H - padB); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = '#FF3DCB'; ctx.font = '9px "JetBrains Mono", monospace';
-        ctx.fillText('OOS', xs + 3, padT + 9); ctx.fillStyle = '#8A8A99'; ctx.fillText('IS', xs - 14, padT + 9);
+        ctx.fillStyle = '#38BDF8'; ctx.font = '9px "JetBrains Mono", monospace';
+        ctx.fillText('OOS', xs + 3, padT + 9); ctx.fillStyle = '#A1A1AA'; ctx.fillText('IS', xs - 14, padT + 9);
       }
-      ctx.strokeStyle = '#2E2E3A';
+      ctx.strokeStyle = '#3F3F46';
       ctx.beginPath(); ctx.moveTo(padL, Y(100)); ctx.lineTo(W - padR, Y(100)); ctx.stroke();
       const up = eq[eq.length - 1].value >= 100;
-      const col = up ? '#3DFFB4' : '#FF4D6D';
+      const col = up ? '#34D399' : '#F87171';
       ctx.beginPath();
       eq.forEach((e, i) => (i ? ctx.lineTo(X(e.time), Y(e.value)) : ctx.moveTo(X(e.time), Y(e.value))));
       ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
       ctx.lineTo(X(t1), Y(mn)); ctx.lineTo(X(t0), Y(mn)); ctx.closePath();
-      ctx.fillStyle = up ? 'rgba(61,255,180,0.10)' : 'rgba(255,77,109,0.10)'; ctx.fill();
-      ctx.fillStyle = '#8A8A99'; ctx.font = '9px "JetBrains Mono", monospace';
+      ctx.fillStyle = up ? 'rgba(52,211,153,0.10)' : 'rgba(248,113,113,0.10)'; ctx.fill();
+      ctx.fillStyle = '#A1A1AA'; ctx.font = '9px "JetBrains Mono", monospace';
       ctx.fillText(mx.toFixed(0), 2, padT + 8); ctx.fillText(mn.toFixed(0), 2, H - padB);
       ctx.fillText('100', 2, Y(100) - 2);
       const f = (t: number) => new Date(t).toISOString().slice(0, 10);

@@ -3,9 +3,9 @@ import { fmtDuration } from '@/lib/time';
 import type { Layers } from './store';
 
 export const COLORS = {
-  bull: '#3DFFB4', bear: '#FF4D6D', warn: '#FFB547', low: '#E8E36A', lime: '#C6FF3D', magenta: '#FF3DCB', mute: '#8A8A99', ink: '#ECECF1', bg: '#0B0B0F',
+  bull: '#34D399', bear: '#F87171', warn: '#FBBF24', low: '#FDE68A', lime: '#818CF8', magenta: '#38BDF8', mute: '#A1A1AA', ink: '#F4F4F5', bg: '#09090B',
 };
-export const TOP3_COLORS = [COLORS.lime, COLORS.magenta, '#4DD6FF'];
+export const TOP3_COLORS = [COLORS.lime, COLORS.magenta, '#22D3EE'];
 const IMPACT_COL: Record<Impact, string> = { High: COLORS.bear, Medium: COLORS.warn, Low: COLORS.low };
 const SESSION_COL: Record<Session, string> = { ASIA: COLORS.magenta, LONDON: COLORS.lime, NY_AM: COLORS.warn, NY_PM: COLORS.bull };
 const SESSION_NAME: Record<Session, string> = { ASIA: 'Азія', LONDON: 'Лондон', NY_AM: 'NY AM', NY_PM: 'NY PM' };
@@ -85,7 +85,7 @@ function drawWindowDim(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View) 
   if (w.startIndex < v.from) return;
   const x = v.x(w.startIndex - 0.5);
   if (x === null || x <= 0) return;
-  ctx.fillStyle = 'rgba(11,11,15,0.62)';
+  ctx.fillStyle = 'rgba(9,9,11,0.62)';
   ctx.fillRect(0, 0, Math.min(x, v.plotW), v.plotH);
 }
 
@@ -93,7 +93,7 @@ function tag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, 
   font(ctx, 9, '500');
   const tw = ctx.measureText(text).width + 8;
   const x0 = side === 'r' ? x + 3 : x - 3 - tw;
-  ctx.fillStyle = 'rgba(11,11,15,0.88)';
+  ctx.fillStyle = 'rgba(9,9,11,0.88)';
   ctx.fillRect(x0, y - 9, tw, 13);
   ctx.strokeStyle = hexA(col, 0.7);
   ctx.strokeRect(x0 + 0.5, y - 8.5, tw - 1, 12);
@@ -344,10 +344,10 @@ function drawTrade(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View, t: T
   const dirCol = t.dir === 1 ? COLORS.bull : COLORS.bear;
   const mcol = set.color ?? dirCol;
   if (boxes) {
-    ctx.fillStyle = 'rgba(255,77,109,0.17)';
+    ctx.fillStyle = 'rgba(248,113,113,0.17)';
     ctx.fillRect(xe, Math.min(ye, ysl), w, Math.abs(ysl - ye));
     if (!t.noTarget) { // без фіксованої цілі (вихід за сигналом) — зеленої зони цілі немає
-      ctx.fillStyle = 'rgba(61,255,180,0.14)';
+      ctx.fillStyle = 'rgba(52,211,153,0.14)';
       ctx.fillRect(xe, Math.min(ye, ytp), w, Math.abs(ytp - ye));
     }
     if (isSel) {

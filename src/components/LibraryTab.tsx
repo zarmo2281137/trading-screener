@@ -30,7 +30,7 @@ export default function LibraryTab() {
   return (
     <div className="space-y-3 p-3">
       <div className="card p-3 text-[12px] leading-relaxed">
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-lime">Як це працює</div>
+        <div className="mb-1 text-[12px] font-semibold text-lime">Як це працює</div>
         <p>
           Для обраного інструмента й таймфрейму рушій перебирає правила всіх концепцій нижче, тестує їх на першій частині історії (In-Sample),
           трохи налаштовує розмір стопу й керування позицією, а потім перевіряє на непобаченій частині (Out-of-Sample). Усі стратегії платять однакові витрати:
@@ -87,7 +87,7 @@ export default function LibraryTab() {
       })}
 
       <div className="card p-3 text-[11px] leading-relaxed text-mute">
-        <div className="mb-1 font-semibold uppercase tracking-wider text-ink">Спільні фільтри й виходи</div>
+        <div className="mb-1 font-semibold text-ink">Спільні фільтри й виходи</div>
         <ul className="list-disc space-y-0.5 pl-4">
           <li><span className="text-ink">EMA200</span> — торгувати лише в бік довгого тренду (ціна вище / нижче EMA200).</li>
           <li><span className="text-ink">HTF Bias</span> — лише в бік структури старшого таймфрейму (тільки закриті бари старшого ТФ).</li>
@@ -95,7 +95,7 @@ export default function LibraryTab() {
           <li><span className="text-ink">Вихід за сигналом</span> — без фіксованої цілі: закриття, коли спрацьовує власне правило виходу стратегії (зворотний перетин, середня лінія тощо).</li>
           <li><span className="text-ink">Модуляція</span> змінює лише стоп, ціль, часткову фіксацію, беззбиток і трейлінг — і лише на In-Sample.</li>
         </ul>
-        <div className="mb-1 mt-2 font-semibold uppercase tracking-wider text-ink">Чого тут немає і чому</div>
+        <div className="mb-1 mt-2 font-semibold text-ink">Чого тут немає і чому</div>
         <p>
           VWAP, Volume Profile, Wyckoff і VSA потребують справжнього обсягу торгів, а для форекс-пар він недоступний (Yahoo віддає 0, у спот-FX немає
           централізованого обсягу). Тому AMT тут побудовано на профілі за часом (TPO, Market Profile), а не за обсягом. Wyckoff і хвильовий аналіз

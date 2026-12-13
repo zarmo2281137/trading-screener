@@ -63,20 +63,20 @@ export default function ChartPanel() {
       if (disposed || !wrapRef.current) return;
       chart = lc.createChart(wrapRef.current, {
         autoSize: true,
-        layout: { background: { type: lc.ColorType.Solid, color: '#0B0B0F' }, textColor: '#8A8A99', fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: 10 },
-        grid: { vertLines: { color: '#1A1A22' }, horzLines: { color: '#1A1A22' } },
+        layout: { background: { type: lc.ColorType.Solid, color: '#09090B' }, textColor: '#A1A1AA', fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: 10 },
+        grid: { vertLines: { color: '#1C1C1F' }, horzLines: { color: '#1C1C1F' } },
         crosshair: {
           mode: lc.CrosshairMode.Normal,
-          vertLine: { color: '#C6FF3D', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2A2A36' },
-          horzLine: { color: '#C6FF3D', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2A2A36' },
+          vertLine: { color: '#818CF8', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2E2E33' },
+          horzLine: { color: '#818CF8', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2E2E33' },
         },
-        rightPriceScale: { borderColor: '#24242E', scaleMargins: { top: 0.08, bottom: 0.2 } },
-        timeScale: { borderColor: '#24242E', timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7, minBarSpacing: 0.01 },
+        rightPriceScale: { borderColor: '#27272A', scaleMargins: { top: 0.08, bottom: 0.2 } },
+        timeScale: { borderColor: '#27272A', timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7, minBarSpacing: 0.01 },
       });
       const series = chart.addCandlestickSeries({
-        upColor: '#3DFFB4', downColor: '#FF4D6D', borderVisible: false, wickUpColor: '#3DFFB4', wickDownColor: '#FF4D6D',
+        upColor: '#34D399', downColor: '#F87171', borderVisible: false, wickUpColor: '#34D399', wickDownColor: '#F87171',
       });
-      const vol = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' }, color: '#8A8A9930' });
+      const vol = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' }, color: '#A1A1AA30' });
       vol.priceScale().applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
       chartRef.current = chart; seriesRef.current = series; volRef.current = vol;
       chart.subscribeCrosshairMove((p) => {
@@ -183,7 +183,7 @@ export default function ChartPanel() {
     const dg = data.profile.digits;
     series.applyOptions({ priceFormat: { type: 'price', precision: dg, minMove: Math.pow(10, -dg) } });
     series.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close })));
-    vol.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, value: b.volume, color: b.close >= b.open ? '#3DFFB43A' : '#FF4D6D3A' })));
+    vol.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, value: b.volume, color: b.close >= b.open ? '#34D3993A' : '#F871713A' })));
     const n = data.bars.length;
     chart.timeScale().setVisibleLogicalRange({ from: n - 160, to: n + 8 });
     dirtyRef.current++;
@@ -385,7 +385,7 @@ export default function ChartPanel() {
 
   return (
     <div className="card flex h-full w-full flex-col overflow-hidden bg-bg">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-panel px-2.5 py-1.5">
+      <div className="scroll-x flex items-center gap-x-3 gap-y-1 border-b border-line bg-panel px-2.5 py-1.5 md:flex-wrap [&>*]:shrink-0">
         <span className="text-[13px] font-bold tracking-wide">{data?.symbol ?? '…'}</span>
         <span className="num text-lime">{data?.tf}</span>
         <span ref={ohlcRef} className="num hidden text-[10px] text-mute xl:inline" />

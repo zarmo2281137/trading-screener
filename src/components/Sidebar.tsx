@@ -58,7 +58,7 @@ function useQuotes(): Record<string, Quote> {
   return q;
 }
 
-export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+export default function Sidebar({ collapsed, onToggle, mobileOpen = false, onCloseMobile }: { collapsed: boolean; onToggle: () => void; mobileOpen?: boolean; onCloseMobile?: () => void }) {
   const st = useStore();
   const p = useProgress();
   const quotes = useQuotes();
@@ -78,17 +78,22 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
   };
 
   return (
-    <aside className={`relative z-10 flex shrink-0 flex-col border-r border-edge bg-panel transition-[width] duration-150 ${collapsed ? 'w-16' : 'w-[232px]'}`}>
+    <>
+    {mobileOpen && <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden" onClick={onCloseMobile} aria-hidden />}
+    <aside className={`z-50 flex shrink-0 flex-col border-r border-edge bg-panel/95 backdrop-blur transition-[width,transform] duration-200
+      fixed inset-y-0 left-0 w-[260px] md:relative md:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl shadow-black' : '-translate-x-full'}
+      ${collapsed ? 'md:w-16' : 'md:w-[240px]'}`}>
       {/* логотип */}
-      <div className={`flex h-14 shrink-0 items-center border-b border-line ${collapsed ? 'justify-center' : 'gap-2.5 px-3.5'}`}>
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
-          <path d="M2 2h16l6 6v16H2z" fill="#C6FF3D" />
-          <path d="M7 17l4-5 3 3 5-7" stroke="#0B0B0F" strokeWidth="2.2" fill="none" strokeLinecap="square" />
+      <div className={`flex h-14 shrink-0 items-center border-b border-line ${collapsed ? 'justify-center' : 'gap-2.5 px-4'}`}>
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden className="shrink-0">
+          <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#A5B4FC" /><stop offset="1" stopColor="#6366F1" /></linearGradient></defs>
+          <rect width="28" height="28" rx="8" fill="url(#lg)" />
+          <path d="M7 18.5l4.5-5 3 3 6-7.5" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {!collapsed && (
           <div className="leading-none">
-            <div className="text-[15px] font-bold tracking-[0.14em]">FX SMC <span className="text-lime">LAB</span></div>
-            <div className="mt-1 text-[9px] uppercase tracking-[0.2em] text-mute">SMC · тренд · пробій · PA</div>
+            <div className="text-[15px] font-semibold tracking-tight">FX SMC <span className="text-lime">Lab</span></div>
+            <div className="mt-1 text-[11px] text-mute">SMC · тренд · пробій · PA</div>
           </div>
         )}
       </div>
@@ -97,13 +102,13 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
       <nav className="shrink-0 py-1" aria-label="Розділи">
         {NAV.map((g) => (
           <div key={g.group} className={collapsed ? 'border-t border-line/60 first:border-t-0' : ''}>
-            {!collapsed && <div className="lbl px-4 pb-0.5 pt-2">{g.group}</div>}
+            {!collapsed && <div className="px-4 pb-1 pt-3 text-[11px] font-medium text-zinc-500">{g.group}</div>}
             {g.items.map((n) => {
           const on = st.section === n.id;
           return (
-            <button key={n.id} onClick={() => st.setSection(n.id)} title={n.label} aria-current={on ? 'page' : undefined}
-              className={`group relative flex w-full items-center text-left text-[12px] font-medium transition-all duration-150 ${collapsed ? 'h-10 justify-center' : 'h-8 gap-3 px-4'} ${on ? 'bg-lime/10 text-lime' : 'text-mute hover:bg-panel2 hover:text-ink'}`}>
-              {on && <span className="absolute inset-y-0 left-0 w-[3px] bg-lime shadow-[0_0_12px_#C6FF3D]" />}
+            <button key={n.id} onClick={() => { st.setSection(n.id); onCloseMobile?.(); }} title={n.label} aria-current={on ? 'page' : undefined}
+              className={`group relative flex items-center rounded-md text-left text-[13px] font-medium transition-colors duration-150 ${collapsed ? 'mx-auto h-10 w-10 justify-center' : 'mx-2 h-8 w-[calc(100%-16px)] gap-3 px-2.5'} ${on ? 'bg-white/[0.06] text-ink' : 'text-mute hover:bg-white/[0.04] hover:text-ink'}`}>
+              {on && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-lime" />}
               <n.icon className={on ? 'text-lime' : 'text-mute group-hover:text-ink'} />
               {!collapsed && <span className="truncate">{n.label}</span>}
             </button>
@@ -117,7 +122,7 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
       <div className="flex min-h-0 flex-1 flex-col border-t border-line">
         {!collapsed && (
           <div className="flex items-center justify-between px-3.5 pb-1 pt-2.5">
-            <span className="lbl">Інструменти</span><span className="lbl">Ціна · 1D</span>
+            <span className="text-[11px] font-medium text-zinc-500">Інструменти</span><span className="text-[11px] font-medium text-zinc-500">Ціна · 1D</span>
           </div>
         )}
         <div className={`min-h-0 flex-1 overflow-y-auto ${collapsed ? 'pt-1.5' : ''}`}>
@@ -125,14 +130,13 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
             const on = st.symbol === sym, q = quoteOf(sym);
             const isCsv = !INSTRUMENTS.some((i) => i.symbol === sym);
             return (
-              <button key={sym} onClick={() => st.setSymbol(sym)} aria-pressed={on} title={`${sym}${isCsv ? ' (CSV)' : ''}${q ? ` · ${q.price.toFixed(q.digits)} · ${fmtPct(q.chg, 2, true)}` : ''}`}
-                className={`relative flex w-full items-center transition-all duration-150 ${collapsed ? 'h-7 justify-center' : 'h-8 justify-between px-3.5'} ${on ? 'bg-lime/10' : 'hover:bg-panel2'}`}>
-                {on && <span className="absolute inset-y-0 left-0 w-[3px] bg-lime" />}
+              <button key={sym} onClick={() => { st.setSymbol(sym); onCloseMobile?.(); }} aria-pressed={on} title={`${sym}${isCsv ? ' (CSV)' : ''}${q ? ` · ${q.price.toFixed(q.digits)} · ${fmtPct(q.chg, 2, true)}` : ''}`}
+                className={`relative flex items-center rounded-md transition-colors duration-150 ${collapsed ? 'mx-auto h-7 w-12 justify-center' : 'mx-2 h-9 w-[calc(100%-16px)] justify-between px-2.5'} ${on ? 'bg-lime/10 ring-1 ring-inset ring-lime/25' : 'hover:bg-white/[0.04]'}`}>
                 {collapsed ? (
                   <span className={`num text-[9px] font-medium ${on ? 'text-lime' : 'text-mute'}`}>{sym.slice(0, 3)}</span>
                 ) : (
                   <>
-                    <span className={`num text-[11px] font-medium ${on ? 'text-lime' : 'text-ink'}`}>{sym}{isCsv && <span className="ml-1 text-[9px] text-magenta">CSV</span>}</span>
+                    <span className={`num text-[12px] font-medium ${on ? 'text-indigo-200' : 'text-ink'}`}>{sym}{isCsv && <span className="ml-1 text-[9px] text-magenta">CSV</span>}</span>
                     {q ? (
                       <span className="flex flex-col items-end leading-tight">
                         <span className="num text-[10px] text-ink">{q.price.toFixed(q.digits)}</span>
@@ -151,7 +155,7 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
       <div className="shrink-0 border-t border-line p-3">
         {collapsed ? (
           <div className="flex flex-col items-center gap-2">
-            <div className="h-1 w-8 overflow-hidden bg-line"><div className={`h-full ${col}`} style={{ width: `${pct}%` }} /></div>
+            <div className="h-1 w-8 overflow-hidden rounded-full bg-line"><div className={`h-full ${col}`} style={{ width: `${pct}%` }} /></div>
             <button className="btn btn-primary h-9 w-9 !p-0" onClick={st.run} disabled={st.running || !st.data || !allowed.length} title="Запустити цикл Research → Пошук → Модуляція" aria-label="Запустити цикл">
               <IconPlay />
             </button>
@@ -159,26 +163,27 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
         ) : (
           <>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className={`text-[10px] font-semibold uppercase tracking-wider ${stageCol}`}>{STAGE_LABEL[p.stage] ?? p.stage}</span>
+              <span className={`text-[11px] font-semibold ${stageCol}`}>{STAGE_LABEL[p.stage] ?? p.stage}</span>
               <span className="num text-[10px] text-mute">{pct}%</span>
             </div>
-            <div className="relative h-1.5 overflow-hidden bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-              <div className={`h-full ${col} shadow-[0_0_10px_rgba(198,255,61,.6)] transition-all duration-150`} style={{ width: `${pct}%` }} />
+            <div className="relative h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+              <div className={`h-full rounded-full ${col} transition-all duration-150`} style={{ width: `${pct}%` }} />
             </div>
             <div className="mt-1.5 min-h-[28px] text-[10px] leading-snug text-mute" title={p.message}>{p.message}</div>
-            <button className="btn btn-primary clip-tag mt-1.5 w-full !py-2 text-[10px] leading-tight" onClick={st.run} disabled={st.running || !st.data || !allowed.length}>
+            <button className="btn btn-primary mt-1.5 w-full !whitespace-normal !py-2 text-[12px] leading-tight" onClick={st.run} disabled={st.running || !st.data || !allowed.length}>
               <IconPlay className="shrink-0" />
               <span>{st.running ? 'Виконується…' : 'Запустити цикл Research → Пошук → Модуляція'}</span>
             </button>
-            <p className="mt-2 text-[9px] leading-snug text-mute/80">{st.data?.source === 'csv' ? 'Ціни — з вашого CSV.' : 'Ціни — реальні (Yahoo Finance).'} Календар новин — лише імпортований вами. Результати бектесту не гарантують майбутніх. Не є фінансовою порадою.</p>
+            <p className="mt-2 text-[10px] leading-snug text-zinc-500">{st.data?.source === 'csv' ? 'Ціни — з вашого CSV.' : 'Ціни — реальні (Yahoo Finance).'} Календар новин — лише імпортований вами. Результати бектесту не гарантують майбутніх. Не є фінансовою порадою.</p>
           </>
         )}
       </div>
 
       <button onClick={onToggle} aria-label={collapsed ? 'Розгорнути панель' : 'Згорнути панель'} title={collapsed ? 'Розгорнути' : 'Згорнути'}
-        className="absolute -right-3 top-[18px] z-20 flex h-6 w-6 items-center justify-center border border-edge bg-panel2 text-mute transition-all duration-150 hover:border-lime hover:text-lime">
+        className="absolute -right-3 top-[20px] z-20 hidden h-6 w-6 items-center justify-center rounded-full border border-line bg-panel2 text-mute shadow-sm transition-colors duration-150 hover:border-lime/60 hover:text-ink md:flex">
         <IconChevron className="h-3 w-3" left={!collapsed} />
       </button>
     </aside>
+    </>
   );
 }

@@ -3,8 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Impact, TradeStyle } from '@/lib/types';
 
 export const C = {
-  bull: '#3DFFB4', bear: '#FF4D6D', warn: '#FFB547', low: '#E8E36A', lime: '#C6FF3D', magenta: '#FF3DCB',
-  ink: '#ECECF1', mute: '#8A8A99', line: '#24242E', panel: '#15151C', bg: '#0B0B0F',
+  bull: '#34D399', bear: '#F87171', warn: '#FBBF24', low: '#FDE68A', lime: '#818CF8', magenta: '#38BDF8',
+  ink: '#F4F4F5', mute: '#A1A1AA', line: '#27272A', panel: '#111113', bg: '#09090B',
 };
 export const IMPACT_COLOR: Record<Impact, string> = { High: C.bear, Medium: C.warn, Low: C.low };
 export const IMPACT_LABEL: Record<Impact, string> = { High: 'High', Medium: 'Medium', Low: 'Low' };
@@ -24,13 +24,13 @@ export function fmtPF(v: number): string { return Number.isFinite(v) ? v.toFixed
 export const signClass = (v: number) => (v > 0 ? 'text-bull' : v < 0 ? 'text-bear' : 'text-mute');
 
 export function StyleBadge({ style }: { style: TradeStyle }) {
-  const c = style === 'Intraday' ? 'border-lime/60 text-lime' : 'border-magenta/60 text-magenta';
-  return <span className={`rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-wider ${c}`}>{style}</span>;
+  const c = style === 'Intraday' ? 'bg-indigo-400/10 text-indigo-300 ring-indigo-400/25' : 'bg-sky-400/10 text-sky-300 ring-sky-400/25';
+  return <span className={`inline-flex items-center rounded-full px-1.5 py-px text-[10px] font-medium ring-1 ring-inset ${c}`}>{style}</span>;
 }
 export function ImpactChip({ impact }: { impact: Impact }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-sm border border-line px-1 text-[10px]" style={{ color: IMPACT_COLOR[impact] }}>
-      <span className="inline-block h-1.5 w-1.5" style={{ background: IMPACT_COLOR[impact] }} />
+    <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-1.5 py-px text-[10px] ring-1 ring-inset ring-white/10" style={{ color: IMPACT_COLOR[impact] }}>
+      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: IMPACT_COLOR[impact] }} />
       {IMPACT_LABEL[impact]}
     </span>
   );
@@ -47,9 +47,9 @@ export function Popover({ label, children, align = 'left', width = 260 }: { labe
   }, [open]);
   return (
     <div className="relative" ref={ref}>
-      <button className={`btn ${open ? 'border-lime shadow-neon' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{label} <span className="text-mute">▾</span></button>
+      <button className={`btn ${open ? '!border-zinc-600 !bg-zinc-800' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{label} <span className={`text-mute transition-transform ${open ? 'rotate-180' : ''}`}>▾</span></button>
       {open && (
-        <div className={`absolute top-full z-50 mt-1 rounded-sm border border-lime/30 bg-panel p-2.5 shadow-2xl shadow-black ${align === 'right' ? 'right-0' : 'left-0'}`} style={{ width }}>
+        <div className={`absolute top-full z-50 mt-1.5 max-w-[calc(100vw-16px)] rounded-lg border border-line bg-panel2/95 p-3 shadow-2xl shadow-black/60 backdrop-blur ${align === 'right' ? 'right-0' : 'left-0'}`} style={{ width }}>
           {children}
         </div>
       )}
@@ -88,7 +88,7 @@ export function Seg<T extends string | number | null>({ value, options, onChange
 export function RankBadge({ rank }: { rank: number | undefined }) {
   const first = rank === 1;
   return (
-    <span className={`num inline-flex h-5 min-w-[26px] items-center justify-center rounded-sm border px-1 text-[10px] font-bold ${first ? 'border-lime bg-lime text-bg shadow-[0_0_10px_rgba(198,255,61,.35)]' : 'border-lime/40 text-lime/90'}`}>#{rank ?? '–'}</span>
+    <span className={`num inline-flex h-5 min-w-[28px] items-center justify-center rounded-full px-1.5 text-[10px] font-semibold ${first ? 'bg-lime text-zinc-950' : 'bg-white/[0.06] text-zinc-300 ring-1 ring-inset ring-white/10'}`}>#{rank ?? '–'}</span>
   );
 }
 
@@ -108,14 +108,14 @@ export function fmtPrice(v: number, digits: number): string { return v.toFixed(d
 export const WEEKDAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
 const CONCEPT_COLOR: Record<string, string> = {
-  SMC: 'border-lime/60 text-lime',
-  TREND: 'border-sky-400/60 text-sky-300',
-  BREAKOUT: 'border-amber-400/60 text-amber-300',
-  MEANREV: 'border-violet-400/60 text-violet-300',
-  PRICE_ACTION: 'border-rose-400/60 text-rose-300',
-  AMT: 'border-teal-400/60 text-teal-300',
+  SMC: 'bg-indigo-400/10 text-indigo-300 ring-indigo-400/25',
+  TREND: 'bg-sky-400/10 text-sky-300 ring-sky-400/25',
+  BREAKOUT: 'bg-amber-400/10 text-amber-300 ring-amber-400/25',
+  MEANREV: 'bg-violet-400/10 text-violet-300 ring-violet-400/25',
+  PRICE_ACTION: 'bg-rose-400/10 text-rose-300 ring-rose-400/25',
+  AMT: 'bg-teal-400/10 text-teal-300 ring-teal-400/25',
 };
 /** Бейдж концепції стратегії (SMC / Тренд / Пробій / Mean rev. / Price action) */
 export function ConceptBadge({ concept, label }: { concept: string; label: string }) {
-  return <span className={`whitespace-nowrap rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-wider ${CONCEPT_COLOR[concept] ?? 'border-line text-mute'}`}>{label}</span>;
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-1.5 py-px text-[10px] font-medium ring-1 ring-inset ${CONCEPT_COLOR[concept] ?? 'bg-white/5 text-mute ring-white/10'}`}>{label}</span>;
 }

@@ -3,60 +3,62 @@
 @tailwind utilities;
 
 :root {
-  --font-ui: 'Space Grotesk', 'Onest', system-ui, sans-serif;
+  --font-ui: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --lime: #C6FF3D;
-  --magenta: #FF3DCB;
-  --glow: 0 0 0 1px #C6FF3D, 0 0 18px rgba(198, 255, 61, 0.25);
-  --noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.5 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+  --accent: #818CF8;
 }
 
-html, body { height: 100%; background-color: #0B0B0F; color: #ECECF1; }
+html, body { height: 100%; background-color: #09090B; color: #F4F4F5; }
 body {
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 13px;
+  font-feature-settings: 'cv11', 'ss01', 'tnum' 0;
+  -webkit-font-smoothing: antialiased;
   overflow: hidden;
+  /* ледь помітне світіння акценту згори — глибина без шуму */
+  background-image: radial-gradient(1200px 500px at 70% -200px, rgba(129, 140, 248, 0.07), transparent 70%);
 }
-/* зерно: окремий шар з низькою непрозорістю */
-body::before {
-  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
-  background-image: var(--noise); background-size: 120px 120px; opacity: 0.035;
-}
-#__next, body > div { position: relative; z-index: 1; }
 
-.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 1px solid #C6FF3D; outline-offset: 1px; }
-::selection { background: rgba(198, 255, 61, 0.3); }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+:focus-visible { outline: 2px solid rgba(129, 140, 248, 0.7); outline-offset: 2px; border-radius: 6px; }
+::selection { background: rgba(129, 140, 248, 0.35); }
 
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #2a2a36; border-radius: 0; }
-::-webkit-scrollbar-thumb:hover { background: rgba(198, 255, 61, 0.45); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #27272A; border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: #3F3F46; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+* { scrollbar-color: #27272A transparent; scrollbar-width: thin; }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-sm border border-line bg-panel2 px-2.5 py-1 text-[11px] font-medium text-ink transition-all duration-150 hover:border-lime hover:shadow-neon disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:shadow-none; }
-  .btn-primary { @apply border-lime bg-lime font-semibold uppercase tracking-wider text-bg hover:bg-lime hover:brightness-110; }
-  .inp { @apply rounded-sm border border-line bg-bg px-1.5 py-1 text-[11px] text-ink outline-none transition-all duration-150 focus:border-lime focus:shadow-neon; }
-  .th { @apply sticky top-0 z-10 whitespace-nowrap bg-panel2 px-2 py-1.5 text-left text-[10px] font-medium uppercase tracking-wider text-mute; }
-  .td { @apply whitespace-nowrap px-2 py-1.5; }
-  .card { @apply rounded-sm border border-edge bg-panel; }
-  .lbl { @apply text-[10px] font-medium uppercase tracking-wider text-mute; }
-  /* кутовий зріз для 1–2 hero-елементів */
-  .clip-corner { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
-  .clip-tag { clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
-  .seg { @apply inline-flex overflow-hidden rounded-sm border border-line bg-bg; }
-  .seg > button { @apply px-2.5 py-1 text-[11px] font-medium text-mute transition-all duration-150 hover:text-ink; }
-  .seg > button[aria-pressed='true'] { @apply bg-lime text-bg; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-panel2 px-3 py-1.5 text-[12px] font-medium text-ink shadow-sm transition-colors duration-150 hover:border-zinc-600 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-panel2; }
+  .btn-primary { @apply border-transparent bg-lime font-semibold text-zinc-950 hover:border-transparent hover:bg-indigo-300 disabled:hover:bg-lime; }
+  .inp { @apply rounded-md border border-line bg-bg px-2 py-1.5 text-[12px] text-ink outline-none transition-shadow duration-150 focus:border-lime/70 focus:shadow-neon; }
+  .th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-line bg-panel px-2.5 py-2 text-left text-[11px] font-medium text-mute; }
+  .td { @apply whitespace-nowrap px-2.5 py-2; }
+  .card { @apply rounded-lg border border-edge bg-panel shadow-card; }
+  .lbl { @apply text-[11px] font-medium text-mute; }
+  /* колишні «зрізані кути» — тепер звичайні заокруглення */
+  .clip-corner { @apply rounded-lg; }
+  .clip-tag { @apply rounded-md; }
+  .seg { @apply inline-flex gap-0.5 rounded-md border border-line bg-bg p-0.5; }
+  .seg > button { @apply rounded-[5px] px-2.5 py-1 text-[12px] font-medium text-mute transition-colors duration-150 hover:bg-panel2 hover:text-ink; }
+  .seg > button[aria-pressed='true'] { @apply bg-zinc-800 text-ink shadow-sm ring-1 ring-inset ring-white/10; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-line bg-panel2 px-2 py-0.5 text-[11px] text-mute; }
+  .scroll-x { @apply overflow-x-auto overscroll-x-contain; scrollbar-width: none; }
+  .scroll-x::-webkit-scrollbar { display: none; }
 }
 
-input[type='number'] { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-input[type='checkbox'], input[type='radio'] { accent-color: #C6FF3D; }
-select.inp { padding-right: 4px; }
+tbody tr { transition: background-color 120ms; }
+tbody tr:hover { background-color: rgba(255, 255, 255, 0.025); }
 
-@keyframes pulse-dot { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 61, 203, 0.7); } 50% { box-shadow: 0 0 0 5px rgba(255, 61, 203, 0); } }
+input[type='number'] { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+input[type='checkbox'], input[type='radio'] { accent-color: #818CF8; }
+select.inp { padding-right: 6px; }
+
+@keyframes pulse-dot { 0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6); } 50% { box-shadow: 0 0 0 5px rgba(56, 189, 248, 0); } }
 .pulse-dot { animation: pulse-dot 1.8s ease-out infinite; }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-.bar-run::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: sweep 1.4s linear infinite; }
+.bar-run::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: sweep 1.4s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

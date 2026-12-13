@@ -25,11 +25,10 @@ const TITLES: Record<string, [string, string]> = {
 export default function SectionPanel() {
   const { section } = useStore();
   return (
-    <div className="flex h-full flex-col border border-edge bg-panel">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line px-3">
-        <span className="inline-block h-3 w-[3px] bg-lime" />
-        <h2 className="shrink-0 text-[12px] font-semibold uppercase tracking-wider">{TITLES[section]?.[0]}</h2>
-        <span className="hidden truncate text-[11px] text-mute md:inline" title={TITLES[section]?.[1]}>· {TITLES[section]?.[1]}</span>
+    <div className="card flex h-full flex-col overflow-hidden">
+      <div className="flex shrink-0 items-baseline gap-3 border-b border-line px-4 py-2.5">
+        <h2 className="shrink-0 text-[14px] font-semibold tracking-tight">{TITLES[section]?.[0]}</h2>
+        <span className="hidden truncate text-[12px] text-mute md:inline" title={TITLES[section]?.[1]}>{TITLES[section]?.[1]}</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {section === 'research' && <ResearchTab />}

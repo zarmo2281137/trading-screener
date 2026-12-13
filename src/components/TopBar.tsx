@@ -53,7 +53,7 @@ function Countdown() {
   );
 }
 
-export default function TopBar() {
+export default function TopBar({ onMenu }: { onMenu?: () => void }) {
   const st = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -71,22 +71,27 @@ export default function TopBar() {
   const L = (t: string) => <span className="lbl">{t}</span>;
 
   return (
-    <header className="shrink-0 border-b border-edge bg-panel/90 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex items-baseline gap-2">
-          <span className="text-[18px] font-bold leading-none tracking-wide">{st.symbol}</span>
-          <span className="max-w-[140px] truncate text-[10px] uppercase tracking-wider text-mute">{st.data?.profile.name ?? ''}</span>
+    <header className="shrink-0 border-b border-edge bg-panel/80 px-2 py-2 backdrop-blur sm:px-3">
+      <div className="flex items-center gap-x-4 gap-y-2 max-md:flex-col max-md:items-stretch md:flex-wrap">
+        <div className="flex items-center gap-2">
+          <button className="btn !px-2 md:hidden" onClick={onMenu} aria-label="Меню">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          </button>
+          <span className="text-[18px] font-semibold leading-none tracking-tight">{st.symbol}</span>
+          <span className="max-w-[160px] truncate text-[12px] text-mute">{st.data?.profile.name ?? ''}</span>
         </div>
-        <div className="flex items-center gap-1.5">{L('ТФ')}
+        <div className="scroll-x flex items-center gap-x-4 max-md:-mx-2 max-md:px-2">
+        <div className="flex shrink-0 items-center gap-1.5">{L('ТФ')}
           <Seg<Timeframe> label="Таймфрейм" value={st.tf} onChange={(t) => st.setTf(t)}
             options={(isCsv ? [st.tf] : TIMEFRAMES).map((t) => ({ v: t, l: t }))} />
         </div>
-        <div className="flex items-center gap-1.5">{L('Стиль')}
+        <div className="flex shrink-0 items-center gap-1.5">{L('Стиль')}
           <Seg<StyleFilter> label="Стиль" value={st.styleFilter} onChange={st.setStyleFilter}
             options={[{ v: 'ALL', l: 'Усі' }, { v: 'Intraday', l: 'Intraday' }, { v: 'Swing', l: 'Swing' }]} />
         </div>
-        <div className="flex items-center gap-1.5">{L('Період бектесту')}
+        <div className="flex shrink-0 items-center gap-1.5">{L('Період бектесту')}
           <Seg<number | null> label="Період бектесту" value={st.settings.backtestMonths} onChange={(v) => st.setSettings({ backtestMonths: v })} options={BACKTEST_OPTIONS} />
+        </div>
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
