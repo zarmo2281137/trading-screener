@@ -1,13 +1,14 @@
 import type { Bar, DetectorResult, Impact, LiquidityLevel, NewsEvent, Session, StructureEvent, Trade, Zone } from '@/lib/types';
 import { fmtDuration } from '@/lib/time';
 import type { Layers } from './store';
+import { C } from '@/lib/theme';
 
-export const COLORS = {
-  bull: '#34D399', bear: '#FB7185', warn: '#FBBF24', low: '#FDE68A', lime: '#A78BFA', magenta: '#22D3EE', mute: '#8E93B5', ink: '#EEF0FF', bg: '#070A13',
-};
-export const TOP3_COLORS = [COLORS.lime, COLORS.magenta, '#22D3EE'];
-const IMPACT_COL: Record<Impact, string> = { High: COLORS.bear, Medium: COLORS.warn, Low: COLORS.low };
-const SESSION_COL: Record<Session, string> = { ASIA: COLORS.magenta, LONDON: COLORS.lime, NY_AM: COLORS.warn, NY_PM: COLORS.bull };
+/** Кольори canvas беруться з поточної теми (src/lib/theme.ts) — об'єкт оновлюється при перемиканні теми */
+export const COLORS = C;
+/** Порівняння топ-3: сигнальний, друкарський синій, чорнило */
+export const TOP3_COLORS = { get 0() { return C.lime; }, get 1() { return C.magenta; }, get 2() { return C.ink; } } as unknown as string[];
+const IMPACT_COL = { get High() { return C.bear; }, get Medium() { return C.warn; }, get Low() { return C.low; } } as Record<Impact, string>;
+const SESSION_COL = { get ASIA() { return C.magenta; }, get LONDON() { return C.lime; }, get NY_AM() { return C.warn; }, get NY_PM() { return C.bull; } } as Record<Session, string>;
 const SESSION_NAME: Record<Session, string> = { ASIA: 'Азія', LONDON: 'Лондон', NY_AM: 'NY AM', NY_PM: 'NY PM' };
 
 export interface TradeSet { trades: Trade[]; color: string | null; label: string; strategyId: string }
@@ -85,7 +86,7 @@ function drawWindowDim(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View) 
   if (w.startIndex < v.from) return;
   const x = v.x(w.startIndex - 0.5);
   if (x === null || x <= 0) return;
-  ctx.fillStyle = 'rgba(7,10,19,0.62)';
+  ctx.fillStyle = hexA(C.panel, 0.7);
   ctx.fillRect(0, 0, Math.min(x, v.plotW), v.plotH);
 }
 
@@ -93,7 +94,7 @@ function tag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, 
   font(ctx, 9, '500');
   const tw = ctx.measureText(text).width + 8;
   const x0 = side === 'r' ? x + 3 : x - 3 - tw;
-  ctx.fillStyle = 'rgba(7,10,19,0.88)';
+  ctx.fillStyle = hexA(C.panel, 0.92);
   ctx.fillRect(x0, y - 9, tw, 13);
   ctx.strokeStyle = hexA(col, 0.7);
   ctx.strokeRect(x0 + 0.5, y - 8.5, tw - 1, 12);
@@ -344,10 +345,10 @@ function drawTrade(ctx: CanvasRenderingContext2D, m: OverlayModel, v: View, t: T
   const dirCol = t.dir === 1 ? COLORS.bull : COLORS.bear;
   const mcol = set.color ?? dirCol;
   if (boxes) {
-    ctx.fillStyle = 'rgba(251,113,133,0.17)';
+    ctx.fillStyle = hexA(C.bear, 0.16);
     ctx.fillRect(xe, Math.min(ye, ysl), w, Math.abs(ysl - ye));
     if (!t.noTarget) { // без фіксованої цілі (вихід за сигналом) — зеленої зони цілі немає
-      ctx.fillStyle = 'rgba(52,211,153,0.14)';
+      ctx.fillStyle = hexA(C.bull, 0.14);
       ctx.fillRect(xe, Math.min(ye, ytp), w, Math.abs(ytp - ye));
     }
     if (isSel) {

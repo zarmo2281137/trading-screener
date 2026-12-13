@@ -118,7 +118,7 @@ function HistoryBody() {
             <span className="lbl">Імпорт файлів</span>
             <input ref={fileRef} type="file" multiple accept=".csv,text/csv,.txt" className="hidden" onChange={(e) => onFiles(e.target.files)} />
             <button className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>Обрати CSV (можна кілька)</button>
-            {pending.length > 0 && <button className="btn !border-lime !text-lime" disabled={busy} onClick={save}>Зберегти {pending.length} файл(и)</button>}
+            {pending.length > 0 && <button className="btn btn-primary" disabled={busy} onClick={save}>Зберегти {pending.length} файл(и)</button>}
             {pending.length > 0 && <button className="btn" disabled={busy} onClick={() => setPending([])}>Скасувати</button>}
           </div>
           {pending.length > 0 && (
@@ -141,7 +141,7 @@ function HistoryBody() {
               </tbody>
             </table>
           )}
-          {msg && <div className="text-lime">{msg}</div>}
+          {msg && <div className="border-l-2 border-bull pl-2 text-bull">{msg}</div>}
           <details className="text-mute">
             <summary className="cursor-pointer text-ink">Як скачати роки 5M/15M безкоштовно (Dukascopy, Windows cmd)</summary>
             <div className="mt-1 space-y-1">

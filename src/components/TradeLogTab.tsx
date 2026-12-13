@@ -53,7 +53,7 @@ export default function TradeLogTab() {
           <div style={{ position: 'absolute', top: start * ROW_H, left: 0, right: 0 }}>
             {trades.slice(start, end).map((t) => (
               <div key={t.id} onClick={() => selectTrade(t.id, true)}
-                className={`num grid cursor-pointer items-center border-t border-line px-1 hover:bg-panel2 ${t.id === selectedTradeId ? 'bg-magenta/10 shadow-[inset_2px_0_0_#22D3EE]' : ''}`}
+                className={`num grid cursor-pointer items-center border-t border-line px-1 hover:bg-panel2 ${t.id === selectedTradeId ? 'bg-magenta/10 shadow-[inset_3px_0_0_rgb(var(--c-magenta))]' : ''}`}
                 style={{ gridTemplateColumns: COLS, height: ROW_H }}>
                 <div className="px-1 text-mute">{t.id}</div>
                 <div className={`px-1 ${t.dir === 1 ? 'text-bull' : 'text-bear'}`}>{t.dir === 1 ? '▲ L' : '▼ S'}</div>

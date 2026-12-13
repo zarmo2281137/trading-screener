@@ -3,12 +3,10 @@ import React from 'react';
 import { ChevronDown, Inbox } from 'lucide-react';
 import { PopoverContent, PopoverRoot, PopoverTrigger } from './ui/popover';
 import type { Impact, TradeStyle } from '@/lib/types';
+import { C } from '@/lib/theme';
 
-export const C = {
-  bull: '#34D399', bear: '#FB7185', warn: '#FBBF24', low: '#FDE68A', lime: '#A78BFA', magenta: '#22D3EE',
-  ink: '#EEF0FF', mute: '#8E93B5', line: '#232842', panel: '#0E1222', bg: '#070A13',
-};
-export const IMPACT_COLOR: Record<Impact, string> = { High: C.bear, Medium: C.warn, Low: C.low };
+export { C };
+export const IMPACT_COLOR = { get High() { return C.bear; }, get Medium() { return C.warn; }, get Low() { return C.low; } } as Record<Impact, string>;
 export const IMPACT_LABEL: Record<Impact, string> = { High: 'High', Medium: 'Medium', Low: 'Low' };
 
 export function fmtR(r: number, d = 2): string {
@@ -26,13 +24,13 @@ export function fmtPF(v: number): string { return Number.isFinite(v) ? v.toFixed
 export const signClass = (v: number) => (v > 0 ? 'text-bull' : v < 0 ? 'text-bear' : 'text-mute');
 
 export function StyleBadge({ style }: { style: TradeStyle }) {
-  const c = style === 'Intraday' ? 'bg-indigo-400/10 text-indigo-300 ring-indigo-400/25' : 'bg-sky-400/10 text-sky-300 ring-sky-400/25';
-  return <span className={`inline-flex items-center rounded-full px-1.5 py-px text-[10px] font-medium ring-1 ring-inset ${c}`}>{style}</span>;
+  const c = style === 'Intraday' ? 'border-ink text-ink' : 'border-magenta text-magenta';
+  return <span className={`inline-flex items-center border px-1 text-[9px] font-semibold uppercase tracking-[0.08em] ${c}`}>{style}</span>;
 }
 export function ImpactChip({ impact }: { impact: Impact }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-1.5 py-px text-[10px] ring-1 ring-inset ring-white/10" style={{ color: IMPACT_COLOR[impact] }}>
-      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: IMPACT_COLOR[impact] }} />
+    <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: IMPACT_COLOR[impact] }}>
+      <span className="inline-block h-2 w-2" style={{ background: IMPACT_COLOR[impact] }} />
       {IMPACT_LABEL[impact]}
     </span>
   );
@@ -43,7 +41,7 @@ export function Popover({ label, children, align = 'left', width = 260 }: { labe
   return (
     <PopoverRoot>
       <PopoverTrigger asChild>
-        <button className="btn group data-[state=open]:border-white/20 data-[state=open]:bg-white/[0.08]">{label} <ChevronDown className="size-3.5 text-mute transition-transform group-data-[state=open]:rotate-180" /></button>
+        <button className="btn group data-[state=open]:border-ink data-[state=open]:bg-ink data-[state=open]:text-panel">{label} <ChevronDown className="size-3.5 text-mute transition-transform group-data-[state=open]:rotate-180" /></button>
       </PopoverTrigger>
       <PopoverContent align={align === 'right' ? 'end' : 'start'} style={{ width }}>{children}</PopoverContent>
     </PopoverRoot>
@@ -54,7 +52,7 @@ export function Popover({ label, children, align = 'left', width = 260 }: { labe
 export function Empty({ children, icon }: { children: React.ReactNode; icon?: React.ReactNode }) {
   return (
     <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-3 p-6 text-center text-mute">
-      <div className="flex size-11 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-violet-500/20 to-cyan-400/10 text-violet-200">{icon ?? <Inbox className="size-5" />}</div>
+      <div className="text-mute">{icon ?? <Inbox className="size-6" strokeWidth={1.5} />}</div>
       <div className="max-w-[460px] text-[13px] leading-relaxed">{children}</div>
     </div>
   );
@@ -86,7 +84,7 @@ export function Seg<T extends string | number | null>({ value, options, onChange
 export function RankBadge({ rank }: { rank: number | undefined }) {
   const first = rank === 1;
   return (
-    <span className={`num inline-flex h-5 min-w-[28px] items-center justify-center rounded-full px-1.5 text-[10px] font-semibold ${first ? 'bg-lime text-zinc-950' : 'bg-white/[0.06] text-zinc-300 ring-1 ring-inset ring-white/10'}`}>#{rank ?? '–'}</span>
+    <span className={`num inline-flex h-5 min-w-[28px] items-center justify-center px-1 text-[11px] font-semibold ${first ? 'bg-lime text-panel' : 'border border-ink/30 text-ink'}`}>#{rank ?? '–'}</span>
   );
 }
 
@@ -106,14 +104,14 @@ export function fmtPrice(v: number, digits: number): string { return v.toFixed(d
 export const WEEKDAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
 const CONCEPT_COLOR: Record<string, string> = {
-  SMC: 'bg-indigo-400/10 text-indigo-300 ring-indigo-400/25',
-  TREND: 'bg-sky-400/10 text-sky-300 ring-sky-400/25',
-  BREAKOUT: 'bg-amber-400/10 text-amber-300 ring-amber-400/25',
-  MEANREV: 'bg-violet-400/10 text-violet-300 ring-violet-400/25',
-  PRICE_ACTION: 'bg-rose-400/10 text-rose-300 ring-rose-400/25',
-  AMT: 'bg-teal-400/10 text-teal-300 ring-teal-400/25',
+  SMC: 'text-lime',
+  TREND: 'text-magenta',
+  BREAKOUT: 'text-warn',
+  MEANREV: 'text-bull',
+  PRICE_ACTION: 'text-bear',
+  AMT: 'text-ink',
 };
 /** Бейдж концепції стратегії (SMC / Тренд / Пробій / Mean rev. / Price action) */
 export function ConceptBadge({ concept, label }: { concept: string; label: string }) {
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-1.5 py-px text-[10px] font-medium ring-1 ring-inset ${CONCEPT_COLOR[concept] ?? 'bg-white/5 text-mute ring-white/10'}`}>{label}</span>;
+  return <span className={`inline-flex items-center whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.06em] ${CONCEPT_COLOR[concept] ?? 'text-mute'}`}>■ {label}</span>;
 }

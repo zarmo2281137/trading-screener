@@ -10,6 +10,7 @@ import {
 } from '@/lib/engine/risk';
 import { downloadText, strategiesToJson, tradesToCsv } from '@/lib/engine/export';
 import { useStore } from './store';
+import { C, alpha } from '@/lib/theme';
 
 type Corr = { symbols: string[]; matrix: number[][] };
 let corrCache: Corr | null = null;
@@ -33,7 +34,7 @@ function loadCorrelation(): Promise<Corr> {
 
 function cellStyle(r: number): React.CSSProperties {
   const a = Math.min(1, Math.abs(r)) * 0.75;
-  return { background: r >= 0 ? `rgba(52,211,153,${a})` : `rgba(251,113,133,${a})` };
+  return { background: alpha(r >= 0 ? C.bull : C.bear, a) };
 }
 
 export default function RiskExportTab() {

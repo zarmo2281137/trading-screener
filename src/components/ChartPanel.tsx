@@ -16,7 +16,8 @@ import {
   newDrawingId, saveDrawings, snapPrice, timeToLogical,
 } from '@/lib/drawings';
 import PineExportModal from './PineExportModal';
-import { CandlestickChart, Loader2 } from 'lucide-react';
+import { C, alpha as hexA } from '@/lib/theme';
+import { Loader2 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 import { indicatorLines } from '@/lib/engine/classic';
 
@@ -65,20 +66,20 @@ export default function ChartPanel() {
       if (disposed || !wrapRef.current) return;
       chart = lc.createChart(wrapRef.current, {
         autoSize: true,
-        layout: { background: { type: lc.ColorType.Solid, color: 'rgba(0,0,0,0)' }, textColor: '#8E93B5', fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: 10 },
-        grid: { vertLines: { color: 'rgba(255,255,255,0.035)' }, horzLines: { color: 'rgba(255,255,255,0.035)' } },
+        layout: { background: { type: lc.ColorType.Solid, color: C.panel }, textColor: C.mute, fontFamily: 'IBM Plex Mono, ui-monospace, monospace', fontSize: 10 },
+        grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
         crosshair: {
           mode: lc.CrosshairMode.Normal,
-          vertLine: { color: '#A78BFA', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2A3050' },
-          horzLine: { color: '#A78BFA', width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: '#2A3050' },
+          vertLine: { color: C.ink, width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: C.ink },
+          horzLine: { color: C.ink, width: 1, style: lc.LineStyle.Dashed, labelBackgroundColor: C.ink },
         },
-        rightPriceScale: { borderColor: '#232842', scaleMargins: { top: 0.08, bottom: 0.2 } },
-        timeScale: { borderColor: '#232842', timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7, minBarSpacing: 0.01 },
+        rightPriceScale: { borderColor: C.line, scaleMargins: { top: 0.08, bottom: 0.2 } },
+        timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7, minBarSpacing: 0.01 },
       });
       const series = chart.addCandlestickSeries({
-        upColor: '#34D399', downColor: '#FB7185', borderVisible: false, wickUpColor: '#34D399', wickDownColor: '#FB7185',
+        upColor: C.bull, downColor: C.bear, borderVisible: false, wickUpColor: C.bull, wickDownColor: C.bear,
       });
-      const vol = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' }, color: '#8E93B530' });
+      const vol = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' }, color: hexA(C.mute, 0.2) });
       vol.priceScale().applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
       chartRef.current = chart; seriesRef.current = series; volRef.current = vol;
       chart.subscribeCrosshairMove((p) => {
@@ -185,7 +186,7 @@ export default function ChartPanel() {
     const dg = data.profile.digits;
     series.applyOptions({ priceFormat: { type: 'price', precision: dg, minMove: Math.pow(10, -dg) } });
     series.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close })));
-    vol.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, value: b.volume, color: b.close >= b.open ? '#34D3993A' : '#FB71853A' })));
+    vol.setData(data.bars.map((b) => ({ time: Math.floor(b.time / 1000) as UTCTimestamp, value: b.volume, color: b.close >= b.open ? hexA(C.bull, 0.25) : hexA(C.bear, 0.25) })));
     const n = data.bars.length;
     chart.timeScale().setVisibleLogicalRange({ from: n - 160, to: n + 8 });
     dirtyRef.current++;
@@ -387,9 +388,9 @@ export default function ChartPanel() {
 
   return (
     <div className="card flex h-full w-full flex-col overflow-hidden">
-      <div className="scroll-x flex items-center gap-x-3 gap-y-1 border-b border-white/[0.06] px-3 py-2 md:flex-wrap [&>*]:shrink-0">
-        <span className="flex items-center gap-2 text-[14px] font-semibold tracking-tight"><CandlestickChart className="size-4 text-violet-300" />{data?.symbol ?? '…'}</span>
-        <span className="num rounded-md bg-violet-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-violet-200">{data?.tf}</span>
+      <div className="scroll-x flex items-center gap-x-3 gap-y-1 border-b border-line px-2.5 py-1.5 md:flex-wrap [&>*]:shrink-0">
+        <span className="flex items-center gap-2 text-[13px] font-semibold tracking-wide">{data?.symbol ?? '…'}</span>
+        <span className="num border border-ink px-1 text-[11px] font-semibold">{data?.tf}</span>
         <span ref={ohlcRef} className="num hidden text-[10px] text-mute xl:inline" />
         <div className="seg" role="toolbar" aria-label="Інструменти малювання">
           {(Object.keys(TOOL_ICON) as DrawTool[]).map((t) => (
@@ -441,16 +442,16 @@ export default function ChartPanel() {
         )}
         {pineOpen && <PineExportModal drawings={drawings} onClose={() => setPineOpen(false)} />}
         {st.loading && (
-          <div className="absolute inset-0 z-20 flex flex-col gap-3 bg-[#0B0E1A]/90 p-4 backdrop-blur-sm">
-            <div className="flex items-end gap-1.5 opacity-80">{Array.from({ length: 28 }, (_, i) => <Skeleton key={i} className="w-full rounded-md" style={{ height: 40 + ((i * 37) % 120) }} />)}</div>
+          <div className="absolute inset-0 z-20 flex flex-col gap-3 bg-panel p-4">
+            <div className="flex items-end gap-1.5 opacity-80">{Array.from({ length: 28 }, (_, i) => <Skeleton key={i} className="w-full" style={{ height: 40 + ((i * 37) % 120) }} />)}</div>
             <Skeleton className="h-3 w-1/3" /><Skeleton className="h-3 w-1/4" />
-            <div className="mt-auto flex items-center gap-2 text-[13px] text-mute"><Loader2 className="size-4 animate-spin text-violet-300" />Завантаження котирувань…</div>
+            <div className="mt-auto flex items-center gap-2 text-[13px] text-mute"><Loader2 className="size-4 animate-spin" />Завантаження котирувань…</div>
           </div>
         )}
         {selCard && data && <TradeCard trade={selCard} strategy={selected} profile={data.profile} onClose={() => st.selectTrade(null)} />}
         {hoverNews && (
           <div
-            className="card pointer-events-none absolute z-30 w-[230px] border-lime/30 p-2 text-[11px] shadow-2xl shadow-black"
+            className="card pointer-events-none absolute z-30 w-[230px] border-lime/30 p-2 text-[11px] "
             style={{ left: Math.min(hoverNews.x + 10, (wrapRef.current?.clientWidth ?? 600) - 240), top: Math.max(4, hoverNews.y - 90) }}
           >
             <div className="mb-0.5 flex items-center gap-1.5">

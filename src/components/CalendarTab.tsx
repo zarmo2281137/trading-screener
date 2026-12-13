@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Impact } from '@/lib/types';
 import { fmtDateTime } from '@/lib/time';
 import { useStore } from './store';
-import { ImpactChip, IMPACT_COLOR } from './ui';
+import { ImpactChip, IMPACT_COLOR, C } from './ui';
 import { barIndexAtOrBefore } from './overlay';
 
 const CURS = ['USD', 'EUR', 'GBP', 'JPY'];
@@ -61,8 +61,8 @@ export default function CalendarTab() {
         <div className="flex items-center gap-1">
           <span className="text-[11px] text-mute">Impact</span>
           {IMPACTS.map((i) => (
-            <button key={i} onClick={() => toggle(imps, i, setImps)} className="rounded-sm border px-1.5 py-0.5 text-[11px]"
-              style={imps.includes(i) ? { borderColor: IMPACT_COLOR[i], color: IMPACT_COLOR[i], background: IMPACT_COLOR[i] + '22' } : { borderColor: '#232842', color: '#8E93B5' }}>
+            <button key={i} onClick={() => toggle(imps, i, setImps)} className="border px-1.5 py-0.5 text-[11px]"
+              style={imps.includes(i) ? { borderColor: IMPACT_COLOR[i], color: IMPACT_COLOR[i], background: IMPACT_COLOR[i] + '22' } : { borderColor: C.line, color: C.mute }}>
               {i === 'High' ? 'High / червоні' : i === 'Medium' ? 'Medium / помаранчеві' : 'Low / жовті'}
             </button>
           ))}

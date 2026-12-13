@@ -10,9 +10,7 @@ export function Tip({ content, side = 'right', children }: { content?: React.Rea
     <T.Root delayDuration={200}>
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal>
-        <T.Content side={side} sideOffset={8} className="z-[60] rounded-lg border border-white/10 bg-[#151a2e] px-2.5 py-1.5 text-[12px] text-ink shadow-xl data-[state=delayed-open]:animate-fade-in">
-          {content}
-        </T.Content>
+        <T.Content side={side} sideOffset={6} className="z-[60] bg-ink px-2 py-1 text-[12px] text-panel">{content}</T.Content>
       </T.Portal>
     </T.Root>
   );

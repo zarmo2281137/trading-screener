@@ -32,7 +32,7 @@ export default function PineExportModal({ drawings, onClose }: { drawings: Drawi
   if (!data) return null;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent heading={<>Експорт у TradingView <span className="num ml-1 text-[13px] text-violet-300">{data.symbol} {data.tf}</span></>} className="w-[min(94vw,760px)] gap-3">
+      <DialogContent heading={<>Експорт у TradingView <span className="num ml-1 text-[13px] text-lime">{data.symbol} {data.tf}</span></>} className="w-[min(94vw,760px)] gap-3">
         <ol className="list-decimal space-y-0.5 pl-4 text-[11px] text-mute">
           <li>Скопіюйте код нижче.</li>
           <li>У TradingView відкрийте <b className="text-ink">{data.symbol}</b> на ТФ <b className="text-ink">{data.tf}</b> → вкладка «Pine Editor» → вставте → «Додати на графік».</li>
