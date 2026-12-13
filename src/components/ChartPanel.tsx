@@ -16,6 +16,7 @@ import {
   newDrawingId, saveDrawings, snapPrice, timeToLogical,
 } from '@/lib/drawings';
 import PineExportModal from './PineExportModal';
+import { indicatorLines } from '@/lib/engine/classic';
 
 const TOOL_ICON: Record<DrawTool, string> = { cursor: '↖', trend: '╱', hline: '—', rect: '▭', fib: 'Fib' };
 
@@ -187,6 +188,30 @@ export default function ChartPanel() {
     chart.timeScale().setVisibleLogicalRange({ from: n - 160, to: n + 8 });
     dirtyRef.current++;
   }, [ready, data]);
+
+  // ---- лінії індикаторів обраної класичної стратегії (EMA, Bollinger, Donchian, Supertrend, Ichimoku…) ----
+  const indRef = useRef<ISeriesApi<'Line'>[]>([]);
+  const [indLegend, setIndLegend] = useState<{ name: string; color: string }[]>([]);
+  const classic = selected?.params.classic ?? null;
+  const classicKey = classic ? JSON.stringify(classic) : '';
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!ready || !chart) return;
+    for (const sr of indRef.current) chart.removeSeries(sr);
+    indRef.current = [];
+    setIndLegend([]);
+    if (!classic || !data) return;
+    const lines = indicatorLines(data.bars, classic);
+    for (const l of lines) {
+      const sr = chart.addLineSeries({ color: l.color, lineWidth: 1, lineStyle: l.dashed ? 2 : 0, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      const pts: { time: UTCTimestamp; value: number }[] = [];
+      for (let i = 0; i < data.bars.length; i++) if (Number.isFinite(l.values[i])) pts.push({ time: Math.floor(data.bars[i].time / 1000) as UTCTimestamp, value: l.values[i] });
+      sr.setData(pts);
+      indRef.current.push(sr);
+    }
+    setIndLegend(lines.map((l) => ({ name: l.name, color: l.color })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, data, classicKey]);
 
   // ---- видимий діапазон = вікно бектесту (для 5M — лише останні ~600 барів вікна) ----
   const win = st.result?.window ?? null;
@@ -405,8 +430,15 @@ export default function ChartPanel() {
             ))}
           </div>
         )}
+        {tradeMode !== 'top3' && indLegend.length > 0 && (
+          <div className="pointer-events-none absolute left-2 top-1 z-20 flex flex-wrap gap-x-2 rounded-sm border border-edge bg-panel/90 px-1.5 py-1" title="Індикатори обраної стратегії">
+            {indLegend.map((l) => (
+              <span key={l.name} className="flex items-center gap-1 text-[10px]"><span className="inline-block h-[2px] w-3" style={{ background: l.color }} />{l.name}</span>
+            ))}
+          </div>
+        )}
         {pineOpen && <PineExportModal drawings={drawings} onClose={() => setPineOpen(false)} />}
-        {st.loading && <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/70 text-mute">Генерація даних…</div>}
+        {st.loading && <div className="absolute inset-0 z-20 flex items-center justify-center bg-bg/70 text-mute">Завантаження даних…</div>}
         {selCard && data && <TradeCard trade={selCard} strategy={selected} profile={data.profile} onClose={() => st.selectTrade(null)} />}
         {hoverNews && (
           <div

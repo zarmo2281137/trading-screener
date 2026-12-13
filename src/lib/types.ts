@@ -169,8 +169,38 @@ export type EntryModel = 'FVG' | 'OB' | 'BREAKER' | 'OTE';
 export type TpMode = 'RR' | 'LIQUIDITY';
 export type NewsMode = 'IGNORE' | 'BLOCK';
 
+/**
+ * Концепція (родина) стратегії. SMC — правила структури/зон (trigger + entry).
+ * Решта — класичні індикаторні та price-action підходи (див. engine/classic.ts).
+ */
+export type Concept = 'SMC' | 'TREND' | 'BREAKOUT' | 'MEANREV' | 'PRICE_ACTION';
+
+export type ClassicKind =
+  | 'EMA_CROSS' | 'MACD' | 'SUPERTREND' | 'ICHIMOKU'
+  | 'DONCHIAN' | 'BB_SQUEEZE' | 'ORB'
+  | 'RSI2' | 'RSI_REV' | 'BB_REVERT'
+  | 'PIN_BAR' | 'ENGULFING' | 'INSIDE_BAR';
+
+/** Параметри класичної (не-SMC) стратегії. Вхід — ринковий на відкритті бару t+1 після сигналу на закритті t. */
+export interface ClassicSetup {
+  kind: ClassicKind;
+  /** основні довжини / множники (значення залежать від kind, див. CLASSIC_INFO) */
+  a: number;
+  b: number;
+  /** фільтр тренду: ціна вище/нижче EMA200 на закритті бару сигналу */
+  ema200: boolean;
+  /** SL = k × ATR від ціни закриття бару сигналу (для price action / ORB — за екстремум патерну + 0.1 ATR) */
+  slAtr: number;
+  /** вихід: RR — фіксована ціль у R; SIGNAL — протилежний / власний сигнал виходу (без цілі) */
+  exit: 'RR' | 'SIGNAL';
+}
+
 export interface StrategyParams {
   style: TradeStyle;
+  /** Родина стратегії; відсутнє = 'SMC' (сумісність зі старими результатами) */
+  concept?: Concept;
+  /** Лише для concept ≠ 'SMC' */
+  classic?: ClassicSetup;
   trigger: TriggerType;
   entry: EntryModel;
   requireSweep: boolean;
@@ -199,7 +229,7 @@ export interface TradeExit {
   index: number;
   price: number;
   pct: number; // частка позиції 0..1
-  reason: 'TP' | 'SL' | 'BE' | 'PARTIAL' | 'TIME' | 'NEWS' | 'TRAIL' | 'EOD';
+  reason: 'TP' | 'SL' | 'BE' | 'PARTIAL' | 'TIME' | 'NEWS' | 'TRAIL' | 'EOD' | 'SIGNAL';
   r: number; // R цієї частини (до витрат), зважено на pct
 }
 
@@ -213,6 +243,8 @@ export interface Trade {
   entry: number; // ефективна ціна входу (з витратами)
   sl: number; // початковий SL
   tp: number;
+  /** true — фіксованої цілі не було (вихід за сигналом); tp тоді = ціна останнього виходу, лише для малювання */
+  noTarget?: boolean;
   partialPrice: number | null;
   exits: TradeExit[];
   exitIndex: number;
@@ -224,7 +256,8 @@ export interface Trade {
   nights: number;
   holdBars: number;
   holdMs: number;
-  trigger: { type: TriggerType; eventId: number; zoneId: number | null; zoneKind: EntryModel; sweepId: number | null };
+  /** type — тип SMC-події або назва класичного сигналу (напр. 'EMA 20/50 cross'); zoneKind 'MARKET' — ринковий вхід */
+  trigger: { type: string; eventId: number; zoneId: number | null; zoneKind: EntryModel | 'MARKET'; sweepId: number | null };
   sample: 'IS' | 'OOS';
 }
 
@@ -308,6 +341,8 @@ export interface PipelineSettings {
   riskPct: number;
   maxCandidates: number; // скільки найкращих кандидатів модулювати
   swingN: number;
+  /** Які концепції шукати (за замовчуванням — усі) */
+  concepts?: Concept[];
   /** Вікно бектесту: останні N місяців історії (null = уся історія). За замовчуванням 6. Бари до вікна — лише прогрів індикаторів/структури/HTF. */
   backtestMonths?: number | null;
 }

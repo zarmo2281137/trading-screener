@@ -106,3 +106,15 @@ export function backtestLabel(w: { startTime: number; endTime: number; months: n
 
 export function fmtPrice(v: number, digits: number): string { return v.toFixed(digits); }
 export const WEEKDAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+
+const CONCEPT_COLOR: Record<string, string> = {
+  SMC: 'border-lime/60 text-lime',
+  TREND: 'border-sky-400/60 text-sky-300',
+  BREAKOUT: 'border-amber-400/60 text-amber-300',
+  MEANREV: 'border-violet-400/60 text-violet-300',
+  PRICE_ACTION: 'border-rose-400/60 text-rose-300',
+};
+/** Бейдж концепції стратегії (SMC / Тренд / Пробій / Mean rev. / Price action) */
+export function ConceptBadge({ concept, label }: { concept: string; label: string }) {
+  return <span className={`whitespace-nowrap rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-wider ${CONCEPT_COLOR[concept] ?? 'border-line text-mute'}`}>{label}</span>;
+}

@@ -21,13 +21,19 @@ Research НЕ впливає на вибір параметрів — це га�
 - Intraday: killzones `[LO] [NY AM] [LO+NY AM] ANY`; Swing: Premium/Discount так/ні
 - TP: `2R | 3R | ліквідність ≥ minRR`
 Стилі на ТФ: 5M/15M — Intraday; 1H — обидва; 4H/1D — Swing.
+Класичні стратегії (`engine/classic.ts`, `concept` ≠ SMC): kind × книжкові варіанти довжин (`CLASSIC_INFO.variants`) ×
+EMA200 так/ні × HTF Bias так/ні × (Intraday) сесії ANY / LO+NY AM × вихід (2R/3R або SIGNAL; для mean reversion 1R/1.5R або SIGNAL;
+для price action / ORB 1.5/2/3R зі структурним SL). Вхід ринковий на відкритті t+1. `settings.concepts` обмежує пошук.
 Відсікання: IS-угод ≥ 70% від мінімуму (Intraday 30, Swing 15), PF ≥ 0.9, E > −0.05R.
-Різноманітність: ≤ 2 кандидати на сімейство `style+trigger+entry`, далі top `maxCandidates`.
+Різноманітність: ≤ 2 кандидати на сімейство (`style+trigger+entry`; для класики `style+kind`); ліміт модуляції окремо на концепцію:
+SMC — `maxCandidates`, кожна інша — `max(2, ceil(maxCandidates/2))`.
 
 ## 3. Modulation (тільки In-Sample)
 Покоординатний пошук (≤ 2 проходи), по одному параметру:
 `entryLevel`, `slBufferAtr`, `rr`/`minRR`, `partialAtR`, `breakevenAtR`, `trailAtr` (лише з partial),
 `orderExpiryBars`, `usePremiumDiscount`, `newsWindowMin` (у режимі BLOCK).
+Класика: лише `classic.slAtr` (для ATR-стопів), `rr` (якщо exit=RR), `partialAtR`, `breakevenAtR`, `trailAtr` (з моменту входу, якщо без partial).
+Правило входу (kind/a/b/ema200/exit, HTF Bias, сесії) модуляція НЕ змінює — це перевіряє `tests/classic.test.ts`.
 Зміна приймається, лише якщо IS-score росте > 1.0 пункту і угод ≥ мінімуму. Кожна спроба пишеться в `modulationLog`
 (параметр, from → to, метрики до/після, accepted).
 

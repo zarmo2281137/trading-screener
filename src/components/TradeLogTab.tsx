@@ -7,7 +7,7 @@ import { Empty, fmtRn, signClass } from './ui';
 
 const ROW_H = 24;
 const COLS = '40px 56px 140px 140px 84px 84px 84px 150px 66px 62px 92px 52px';
-const REASON_SHORT: Record<string, string> = { TP: 'TP', SL: 'SL', BE: 'BE', PARTIAL: 'PRT', TIME: 'TIME', NEWS: 'NEWS', TRAIL: 'TRL', EOD: 'EOD' };
+const REASON_SHORT: Record<string, string> = { TP: 'TP', SL: 'SL', BE: 'BE', PARTIAL: 'PRT', TIME: 'TIME', NEWS: 'NEWS', TRAIL: 'TRL', EOD: 'EOD', SIGNAL: 'SIG' };
 
 export default function TradeLogTab() {
   const { selected, tradeFilter, selectedTradeId, selectTrade, data } = useStore();
@@ -61,7 +61,7 @@ export default function TradeLogTab() {
                 <div className="px-1">{fmtDateTime(t.exitTime)}</div>
                 <div className="px-1">{t.entry.toFixed(dg)}</div>
                 <div className="px-1 text-bear">{t.sl.toFixed(dg)}</div>
-                <div className="px-1 text-bull">{t.tp.toFixed(dg)}</div>
+                <div className="px-1 text-bull">{t.noTarget ? 'сигнал' : t.tp.toFixed(dg)}</div>
                 <div className="truncate px-1" title={t.exits.map((e) => `${e.reason} ${Math.round(e.pct * 100)}% @${e.price.toFixed(dg)}`).join(' | ')}>
                   {t.exits.map((e) => `${REASON_SHORT[e.reason] ?? e.reason}${Math.round(e.pct * 100)}`).join(' · ')}
                 </div>

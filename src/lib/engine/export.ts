@@ -35,7 +35,7 @@ export function tradesToCsv(trades: Trade[], symbol: string, strategyName: strin
   const head = ['id', 'symbol', 'strategy', 'sample', 'direction', 'signal_time', 'entry_time', 'exit_time', 'entry', 'sl', 'tp', 'partial', 'exits', 'gross_R', 'cost_R', 'swap_R', 'net_R', 'nights', 'hold_bars', 'hold_hours', 'trigger', 'zone'];
   const rows = trades.map((t) => [
     t.id, symbol, strategyName, t.sample, t.dir === 1 ? 'LONG' : 'SHORT', fmtDateTime(t.signalTime), fmtDateTime(t.entryTime), fmtDateTime(t.exitTime),
-    t.entry.toFixed(digits), t.sl.toFixed(digits), t.tp.toFixed(digits), t.partialPrice?.toFixed(digits) ?? '',
+    t.entry.toFixed(digits), t.sl.toFixed(digits), t.noTarget ? 'SIGNAL' : t.tp.toFixed(digits), t.partialPrice?.toFixed(digits) ?? '',
     t.exits.map((e) => `${e.reason}@${e.price.toFixed(digits)}x${Math.round(e.pct * 100)}%`).join('|'),
     t.grossR.toFixed(3), t.costR.toFixed(3), t.swapR.toFixed(3), t.r.toFixed(3), t.nights, t.holdBars, (t.holdMs / 3_600_000).toFixed(2),
     t.trigger.type, t.trigger.zoneKind,
