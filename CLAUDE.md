@@ -6,7 +6,7 @@
 ## Структура
 - `src/lib/types.ts` — усі доменні типи.
 - `src/lib/engine/` — ядро: `smcDetector` (потоковий, з confirmedAt), `htf` (HTF Bias), `backtest`, `metrics`,
-  `research`, `discovery` (конвеєр + модуляція), `risk`, `export`.
+  `research`, `discovery` (конвеєр + модуляція), `longterm` (фільтр «прибуткова понад рік», лише звітність), `risk`, `export`.
 - `src/lib/data/` — реальні дані (`yahoo.ts`, `realData.ts`, маршрут `src/app/api/market`), CSV-імпорт, ресемплінг. `generator.ts` і `dataset.ts` — синтетика ЛИШЕ для тестів.
 - `src/lib/calendar/` — `calendar.ts` (імпорт JSON, nextHighImpact); `generator.ts` — лише для тестів.
 - `src/workers/` — Web Worker і `PipelineClient`.

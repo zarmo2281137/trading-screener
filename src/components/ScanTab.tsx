@@ -6,6 +6,7 @@ import { fetchReal } from '@/lib/data/realData';
 import { PipelineClient } from '@/workers/protocol';
 import { downloadText } from '@/lib/engine/export';
 import { periodEnd, periodStats, PeriodStats, WR_PERIODS } from '@/lib/engine/period';
+import { longTermHint, longTermVerdict } from '@/lib/engine/longterm';
 import { useStore } from './store';
 
 /**
@@ -20,8 +21,10 @@ interface Row {
   net: number; dd: number; score: number; oosN: number; oosE: number; oosNet: number; isE: number;
   /** Кінець вікна бектесту і компактний список угод [exitTime, net R] — для вінрейту за період */
   end: number; tr: [number, number][];
+  /** Початок вікна бектесту (немає у сканах, збережених до фільтра «понад рік») */
+  start?: number;
 }
-interface ViewRow extends Row { p: PeriodStats }
+interface ViewRow extends Row { p: PeriodStats; lt: ReturnType<typeof longTermVerdict> }
 const STORE_KEY = 'fx-smc-lab:scan:v1';
 interface Saved { at: number; months: number; riskPct: number; rows: Row[]; cover: Cover[] }
 interface Cover { symbol: string; tf: Timeframe; bars: number; days: number; found: number; error?: string }
@@ -39,14 +42,15 @@ const sg = (v: number, d = 1) => `${v >= 0 ? '+' : ''}${v.toFixed(d)}`;
 
 export default function ScanTab() {
   const st = useStore();
-  const [months, setMonths] = useState<number>(12);
+  const [months, setMonths] = useState<number>(18);
   const [tfs, setTfs] = useState<Timeframe[]>(['1H', '4H', '1D']);
   const [running, setRunning] = useState(false);
   const [prog, setProg] = useState({ done: 0, total: 0, msg: '' });
   const [rows, setRows] = useState<Row[]>([]);
   const [cover, setCover] = useState<Cover[]>([]);
   const [sort, setSort] = useState<SortKey>('pwr');
-  const [onlyOos, setOnlyOos] = useState(true);
+  const [onlyOos, setOnlyOos] = useState(false);
+  const [onlyLongTerm, setOnlyLongTerm] = useState(true);
   const [top, setTop] = useState(20);
   const [wrDays, setWrDays] = useState<number | null>(91);
   const [minWr, setMinWr] = useState(0);
@@ -96,7 +100,7 @@ export default function ScanTab() {
             key: `${symbol}|${tf}|${s.id}`, symbol, tf, name: s.name, style: s.params.style, n: s.metrics.trades, wr: s.metrics.winRate,
             pf: s.metrics.profitFactor, e: s.metrics.expectancyR, net: s.metrics.netProfitPct, dd: s.metrics.maxDrawdownPct, score: s.compositeScore,
             oosN: s.oosMetrics.trades, oosE: s.oosMetrics.expectancyR, oosNet: s.oosMetrics.netProfitPct, isE: s.isMetrics.expectancyR,
-            end: periodEnd(res.window.endTime, s.trades), tr: s.trades.map((t) => [t.exitTime, +t.r.toFixed(4)] as [number, number]),
+            start: res.window.startTime, end: periodEnd(res.window.endTime, s.trades), tr: s.trades.map((t) => [t.exitTime, +t.r.toFixed(4)] as [number, number]),
           });
         }
         cov.push({ symbol, tf, bars: real.bars.length, days: Math.round((res.window.endTime - res.window.startTime) / 86_400_000), found: res.strategies.length });
@@ -119,7 +123,11 @@ export default function ScanTab() {
   const cancel = () => { cancelRef.current = true; clientRef.current?.terminate(); };
 
   const filtered = useMemo(() => {
-    let r: ViewRow[] = rows.map((x) => ({ ...x, p: periodStats(x.tr.map(([exitTime, rr]) => ({ exitTime, r: rr })), x.end, wrDays) }));
+    let r: ViewRow[] = rows.map((x) => {
+      const tr = x.tr.map(([exitTime, rr]) => ({ exitTime, r: rr }));
+      return { ...x, p: periodStats(tr, x.end, wrDays), lt: longTermVerdict(tr, { startTime: x.start ?? x.end - months * 30.4375 * 86_400_000, endTime: x.end }, { trades: x.oosN, expectancyR: x.oosE }) };
+    });
+    if (onlyLongTerm) r = r.filter((x) => x.lt.pass);
     if (onlyOos) r = r.filter((x) => x.isE > 0 && x.oosE > 0 && x.oosN >= 8);
     r = r.filter((x) => x.p.trades >= minPn && x.p.winRate * 100 >= minWr);
     const val = (x: ViewRow) => (sort === 'pwr' ? x.p.winRate : sort === 'pf' && !Number.isFinite(x.pf) ? 1e9 : x[sort]);
@@ -130,15 +138,16 @@ export default function ScanTab() {
       r = r.filter((x) => (seen.has(x.symbol) ? false : (seen.add(x.symbol), true)));
     }
     return r;
-  }, [rows, sort, onlyOos, wrDays, minWr, minPn, bestPerSymbol]);
+  }, [rows, months, sort, onlyOos, onlyLongTerm, wrDays, minWr, minPn, bestPerSymbol]);
+  const maxSpan = useMemo(() => cover.reduce((m, c) => Math.max(m, c.days), 0), [cover]);
   const view = filtered.slice(0, top);
   const wrLabel = WR_PERIODS.find((p) => p.days === wrDays)?.label ?? '';
 
   const failed = cover.filter((c) => c.error);
   const open = (r: Row) => { st.setSymbol(r.symbol); st.setTf(r.tf); st.setSection('ranking'); };
   const csv = () => {
-    const head = `symbol,tf,style,strategy,trades,winrate,period_${wrDays ?? 'all'}d_trades,period_winrate,period_sumR,pf,expectancyR,net_pct,maxdd_pct,score,oos_trades,oos_expectancyR,oos_net_pct`;
-    const lines = view.map((r) => [r.symbol, r.tf, r.style, `"${r.name}"`, r.n, r.wr.toFixed(3), r.p.trades, r.p.winRate.toFixed(3), r.p.sumR.toFixed(2), f2(r.pf), r.e.toFixed(3), r.net.toFixed(2), r.dd.toFixed(2), r.score, r.oosN, r.oosE.toFixed(3), r.oosNet.toFixed(2)].join(','));
+    const head = `symbol,tf,style,strategy,trades,winrate,period_${wrDays ?? 'all'}d_trades,period_winrate,period_sumR,pf,expectancyR,net_pct,maxdd_pct,score,oos_trades,oos_expectancyR,oos_net_pct,r_12m,profitable_1y`;
+    const lines = view.map((r) => [r.symbol, r.tf, r.style, `"${r.name}"`, r.n, r.wr.toFixed(3), r.p.trades, r.p.winRate.toFixed(3), r.p.sumR.toFixed(2), f2(r.pf), r.e.toFixed(3), r.net.toFixed(2), r.dd.toFixed(2), r.score, r.oosN, r.oosE.toFixed(3), r.oosNet.toFixed(2), r.lt.last12.sumR.toFixed(2), r.lt.pass ? 1 : 0].join(','));
     downloadText(`scan-${months}m-risk${st.settings.riskPct}.csv`, [head, ...lines].join('\n'), 'text/csv');
   };
 
@@ -147,7 +156,7 @@ export default function ScanTab() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-2">
         <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Період, міс.</span>
           <select className="inp" value={months} disabled={running} onChange={(e) => setMonths(+e.target.value)}>
-            {[3, 6, 12, 24].map((m) => <option key={m} value={m}>{m}</option>)}
+            {[3, 6, 12, 18, 24].map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Ризик на угоду, %</span>
@@ -195,6 +204,9 @@ export default function ScanTab() {
               {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k]}</option>)}
             </select>
           </label>
+          <label className="flex items-center gap-1" title="Історія ≥ 12 міс, прибуток за останні 12 міс і в кожному з двох півріч, ≥ 20 угод за рік, прибуток за все вікно, OOS ≥ 8 угод з E > 0. Усе після витрат.">
+            <input type="checkbox" checked={onlyLongTerm} onChange={(e) => setOnlyLongTerm(e.target.checked)} />
+            <span className={onlyLongTerm ? 'text-lime' : ''}>лише прибуткові понад рік</span></label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={onlyOos} onChange={(e) => setOnlyOos(e.target.checked)} />
             лише прибуткові і на IS, і на OOS (≥ 8 угод на OOS)</label>
           <label className="flex items-center gap-1"><span className="text-[10px] uppercase text-mute">Топ</span>
@@ -212,13 +224,17 @@ export default function ScanTab() {
             <th className="th text-right">Угод</th><th className="th text-right">Win %</th>
             <th className="th text-right text-lime" title="Угод, закритих за обраний період">Угод · {wrLabel}</th><th className="th text-right text-lime">WR · {wrLabel}</th><th className="th text-right" title="Сума R за період">R · {wrLabel}</th><th className="th text-right">PF</th><th className="th text-right">Exp. R</th>
             <th className="th text-right">Net %</th><th className="th text-right">Max DD</th><th className="th text-right">OOS угод</th><th className="th text-right">OOS Exp. R</th>
-            <th className="th text-right">OOS Net %</th><th className="th text-right">Score</th>
+            <th className="th text-right">OOS Net %</th><th className="th text-right" title="Net R за останні 12 міс">R · 12 міс</th><th className="th text-right">Score</th>
           </tr></thead>
           <tbody>
-            {!rows.length && <tr><td colSpan={17} className="p-6 text-center text-mute">
+            {!rows.length && <tr><td colSpan={18} className="p-6 text-center text-mute">
               {running ? 'Триває скан…' : 'Натисніть «Запустити скан»: реальні дані Yahoo, усі інструменти, обрані ТФ, ризик і період зверху. Результати з’являтимуться по мірі проходження.'}
             </td></tr>}
-            {rows.length > 0 && !view.length && <tr><td colSpan={17} className="p-6 text-center text-mute">Немає стратегій, що пройшли фільтр. Зменште мін. WR / мін. угод за період або вимкніть «лише прибуткові на IS і OOS».</td></tr>}
+            {rows.length > 0 && !view.length && <tr><td colSpan={18} className="p-6 text-center text-mute">
+              {onlyLongTerm && !rows.some((x) => longTermVerdict(x.tr.map(([exitTime, rr]) => ({ exitTime, r: rr })), { startTime: x.start ?? x.end - months * 30.4375 * 86_400_000, endTime: x.end }, { trades: x.oosN, expectancyR: x.oosE }).pass)
+                ? <><div className="mb-1 font-semibold text-warn">Немає стратегій, прибуткових понад рік</div><div className="mx-auto max-w-[640px]">{longTermHint(maxSpan || null)} Знайдено {rows.length} стратегій без цього фільтра — вимкніть «лише прибуткові понад рік», щоб їх переглянути.</div></>
+                : 'Немає стратегій, що пройшли фільтр. Зменште мін. WR / мін. угод за період або вимкніть додаткові фільтри.'}
+            </td></tr>}
             {view.map((r, i) => (
               <tr key={r.key} onClick={() => open(r)} className="cursor-pointer border-t border-line hover:bg-panel2" title="Відкрити в рейтингу">
                 <td className="td num">{i + 1}</td><td className="td font-medium">{r.symbol}</td><td className="td num">{r.tf}</td><td className="td">{r.name}</td>
@@ -232,6 +248,7 @@ export default function ScanTab() {
                 <td className="td num text-right">{r.oosN}</td>
                 <td className={`td num text-right ${r.oosE >= 0 ? 'text-bull' : 'text-bear'}`}>{sg(r.oosE, 2)}</td>
                 <td className={`td num text-right ${r.oosNet >= 0 ? 'text-bull' : 'text-bear'}`}>{sg(r.oosNet)}%</td>
+                <td className={`td num text-right ${r.lt.last12.sumR >= 0 ? 'text-bull' : 'text-bear'}`} title={r.lt.checks.map((c) => `${c.pass ? '✓' : '✗'} ${c.label}: ${c.value}`).join('\n')}>{sg(r.lt.last12.sumR, 1)}{r.lt.pass ? ' ✓' : ''}</td>
                 <td className="td num text-right">{r.score.toFixed(0)}</td>
               </tr>
             ))}
@@ -254,6 +271,8 @@ export default function ScanTab() {
           Пошук і модуляція бачать лише перші {Math.round(st.settings.isSplit * 100)}% вікна; решта — OOS. Net % — на всьому вікні при ризику {st.settings.riskPct}% на угоду з урахуванням орієнтовних спредів, комісій, проковзування й свопів (профілі інструментів — оцінки, не дані вашого брокера).
           Вінрейт за період — частка угод з net R &gt; 0 серед закритих за останні N днів вікна; останні ~{Math.round((1 - st.settings.isSplit) * 100)}% вікна — OOS, тож короткі періоди здебільшого показують поведінку поза вибіркою оптимізації.
           Для 5M/15M Yahoo дає лише ~60 днів, тож період 3–6 міс для них фактично = усі доступні дні. Високий WR при низькому R:R не означає прибутковість — дивіться також R і Net %.
+          «Лише прибуткові понад рік» (за замовчуванням увімкнено): вікно ≥ 12 міс, net R &gt; 0 за останні 12 міс і в кожному з двох півріч, ≥ 20 угод за рік, прибуток за все вікно, OOS ≥ 8 угод з Expectancy &gt; 0.
+          Фільтр лише відбирає, параметри під нього не підбираються; та навіть пройдений фільтр — це відбір найкращого з багатьох кандидатів, тож чекайте гірших результатів наживо.
           Результати минулого не гарантують майбутніх. Не є фінансовою порадою.
         </p>
       </div>

@@ -3,6 +3,7 @@ import { STYLES_FOR_TF, getInstrument } from '../instruments';
 import { detectSMC, levelActiveAt, zoneActiveAt } from './smcDetector';
 import { runPipeline } from './discovery';
 import { DAY_MS, periodEnd, periodStats, PeriodStats } from './period';
+import { longTermVerdict } from './longterm';
 
 /**
  * Щоденний аналіз активу: поточний стан SMC/ICT на кількох ТФ + найкращі стратегії з вінрейтом за періоди.
@@ -11,7 +12,7 @@ import { DAY_MS, periodEnd, periodStats, PeriodStats } from './period';
  */
 export const DAILY_STATE_TFS: Timeframe[] = ['1D', '4H', '1H'];
 export const DAILY_STRATEGY_TFS: Timeframe[] = ['1H', '4H'];
-export const DAILY_SETTINGS = { months: 12, riskPct: 0.3, isSplit: 0.7, maxCandidates: 8, swingN: 2 } as const;
+export const DAILY_SETTINGS = { months: 18, riskPct: 0.3, isSplit: 0.7, maxCandidates: 8, swingN: 2 } as const;
 
 export interface ZoneBrief { kind: Zone['kind']; dir: Dir; top: number; bottom: number; since: number; touched: boolean; distAtr: number }
 export interface LevelBrief { source: string; price: number; distAtr: number }
@@ -40,6 +41,8 @@ export interface StrategyBrief {
   oosTrades: number; oosExpectancyR: number; score: number;
   wr: { m1: PeriodStats; m3: PeriodStats; m6: PeriodStats };
   lastTrade: { dir: Dir; entryTime: number; exitTime: number; r: number } | null;
+  /** Net R і кількість угод за останні 12 міс (немає у звітах до фільтра «понад рік») */
+  r12?: number; trades12?: number;
 }
 export interface AssetDaily {
   symbol: string; name: string; digits: number;
@@ -48,7 +51,9 @@ export interface AssetDaily {
   bias: 'BULL' | 'BEAR' | 'MIXED';
   biasScore: number; // −3..3 — сума трендів 1D/4H/1H
   states: TfState[];
-  strategies: StrategyBrief[]; // до 3 на ТФ, відсортовано за Composite
+  strategies: StrategyBrief[]; // до 3 на ТФ, ЛИШЕ прибуткові понад рік (engine/longterm.ts), відсортовано за Composite
+  /** Скільки знайдених стратегій відкинуто фільтром «понад рік» (немає у старих звітах) */
+  hiddenStrategies?: number;
   summary: string[];
   errors: string[];
 }
@@ -99,6 +104,7 @@ export function analyzeState(bars: Bar[], tf: Timeframe, swingN = 2): TfState {
 
 export function strategyBrief(s: StrategyResult, windowEnd: number): StrategyBrief {
   const endTime = periodEnd(windowEnd, s.trades);
+  const y = periodStats(s.trades, endTime, 365);
   const last = s.trades.length ? s.trades[s.trades.length - 1] : null;
   return {
     tf: s.timeframe, name: s.name, style: s.params.style,
@@ -107,6 +113,7 @@ export function strategyBrief(s: StrategyResult, windowEnd: number): StrategyBri
     oosTrades: s.oosMetrics.trades, oosExpectancyR: s.oosMetrics.expectancyR, score: s.compositeScore,
     wr: { m1: periodStats(s.trades, endTime, 30), m3: periodStats(s.trades, endTime, 91), m6: periodStats(s.trades, endTime, 182) },
     lastTrade: last ? { dir: last.dir, entryTime: last.entryTime, exitTime: last.exitTime, r: last.r } : null,
+    r12: y.sumR, trades12: y.trades,
   };
 }
 
@@ -120,6 +127,7 @@ export function analyzeAsset(symbol: string, data: Partial<Record<Timeframe, Bar
     try { states.push(analyzeState(bars, tf, DAILY_SETTINGS.swingN)); } catch (e) { errors.push(`${tf}: ${e instanceof Error ? e.message : String(e)}`); }
   }
   const strategies: StrategyBrief[] = [];
+  let hiddenStrategies = 0;
   for (const tf of DAILY_STRATEGY_TFS) {
     const bars = data[tf];
     if (!bars || bars.length < 200) continue;
@@ -131,7 +139,9 @@ export function analyzeAsset(symbol: string, data: Partial<Record<Timeframe, Bar
           riskPct: DAILY_SETTINGS.riskPct, maxCandidates: DAILY_SETTINGS.maxCandidates, swingN: DAILY_SETTINGS.swingN, backtestMonths: DAILY_SETTINGS.months,
         },
       });
-      for (const s of res.strategies.slice(0, 3)) strategies.push(strategyBrief(s, res.window.endTime));
+      const ok = res.strategies.filter((s) => longTermVerdict(s.trades, res.window, s.oosMetrics).pass);
+      hiddenStrategies += res.strategies.length - ok.length;
+      for (const s of ok.slice(0, 3)) strategies.push(strategyBrief(s, res.window.endTime));
     } catch (e) { errors.push(`стратегії ${tf}: ${e instanceof Error ? e.message : String(e)}`); }
   }
   strategies.sort((a, b) => b.score - a.score);
@@ -158,14 +168,16 @@ export function analyzeAsset(symbol: string, data: Partial<Record<Timeframe, Bar
   if (near && h) summary.push(`Зона за трендом: ${h.tf} ${near.kind} ${fmt(near.bottom, d)}–${fmt(near.top, d)} (${near.distAtr.toFixed(1)} ATR${near.touched ? ', вже торкались' : ''}).`);
   if (h?.liqAbove || h?.liqBelow) summary.push(`Ліквідність ${h.tf}: ${h.liqAbove ? `BSL ${fmt(h.liqAbove.price, d)} (${h.liqAbove.source})` : '—'} / ${h.liqBelow ? `SSL ${fmt(h.liqBelow.price, d)} (${h.liqBelow.source})` : '—'}.`);
   const best = strategies[0];
-  if (best) summary.push(`Найкраща стратегія (${best.tf}): ${best.name} — WR ${(best.winRate * 100).toFixed(0)}% за 12 міс, за останній місяць ${best.wr.m1.trades ? `${(best.wr.m1.winRate * 100).toFixed(0)}% (${best.wr.m1.trades} уг.)` : 'угод не було'}.`);
-  else summary.push('Стратегій, що пройшли фільтри якості, не знайдено.');
+  if (best) summary.push(`Найкраща стратегія (${best.tf}): ${best.name} — WR ${(best.winRate * 100).toFixed(0)}% за ${DAILY_SETTINGS.months} міс, ${best.r12 !== undefined ? `${best.r12 >= 0 ? '+' : ''}${best.r12.toFixed(1)}R за останні 12 міс, ` : ''} за останній місяць ${best.wr.m1.trades ? `${(best.wr.m1.winRate * 100).toFixed(0)}% (${best.wr.m1.trades} уг.)` : 'угод не було'}.`);
+  else summary.push(hiddenStrategies > 0
+    ? `Стратегій, прибуткових понад рік, немає (знайдено ${hiddenStrategies}, але жодна не пройшла перевірку на 12 міс і OOS).`
+    : 'Стратегій, що пройшли фільтри якості, не знайдено.');
 
   return {
     symbol, name: profile.name, digits: d, asOf: fastest?.lastTime ?? prevDay?.time ?? 0, price,
     chg1dPct: prevDay && price ? (price / prevDay.close - 1) * 100 : null,
     pdh: prevDay?.high ?? null, pdl: prevDay?.low ?? null,
-    bias, biasScore, states, strategies, summary, errors,
+    bias, biasScore, states, strategies, hiddenStrategies, summary, errors,
   };
 }
 

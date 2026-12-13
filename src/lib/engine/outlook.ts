@@ -215,7 +215,7 @@ export function buildOutlook(a: AssetDaily): Outlook {
   watch.push('Вікна сесій Лондона (07:00–10:00 UTC) і Нью-Йорка (12:00–15:00 UTC) — саме тоді найчастіше знімається ліквідність і формуються зломи структури.');
   watch.push('Новини високої важливості по валютах інструмента — перед ними краще не відкривати нові угоди (див. «Економічний календар»).');
   const best = a.strategies[0];
-  if (best) watch.push(`Найкраща знайдена стратегія (${best.tf}): ${best.name} — вінрейт ${(best.winRate * 100).toFixed(0)}% за 12 міс, за останній місяць ${best.wr.m1.trades ? `${(best.wr.m1.winRate * 100).toFixed(0)}% на ${best.wr.m1.trades} угодах` : 'угод не було'}. Сетапи за її правилами — найкращий спосіб відпрацювати сценарій.`);
+  if (best) watch.push(`Найкраща знайдена стратегія (${best.tf}): ${best.name} — вінрейт ${(best.winRate * 100).toFixed(0)}% на всьому вікні${best.r12 !== undefined ? `, ${best.r12 >= 0 ? "+" : ""}${best.r12.toFixed(1)}R за останні 12 міс` : ""}, за останній місяць ${best.wr.m1.trades ? `${(best.wr.m1.winRate * 100).toFixed(0)}% на ${best.wr.m1.trades} угодах` : 'угод не було'}. Сетапи за її правилами — найкращий спосіб відпрацювати сценарій.`);
 
   const b = scenarios[0];
   const headline = b.kind === 'range' ? 'Боковик, чекати sweep + злам' : `${b.dir === 1 ? '↑' : '↓'} ${b.targets[0] ? b.targets[0].label : DIRW(b.dir)}${b.invalidation ? ` · скасування ${b.invalidation.price.toFixed(d)}` : ''}`;
